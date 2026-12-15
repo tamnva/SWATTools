@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 from SWATTools.config import read_config_section
+from SWATTools.compile_model.executable import packaged_executable
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,7 @@ PATH_FIELDS = (
     "temperature_station_list", "climate_data_dir", "swat_executable",
 )
 
-DEFAULT_SWAT_EXECUTABLE = Path(__file__).resolve().parent.parent / "data" / "swat_compiled.exe"
+DEFAULT_SWAT_EXECUTABLE = packaged_executable()
 
 
 def load_namelist(

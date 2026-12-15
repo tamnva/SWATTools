@@ -39,6 +39,7 @@ SWATTools = [
   "data/*.json",
   "data/*.csv",
   "data/*.exe",
+  "data/swat_linux",
   "data/*.md",
   "data/*.ps1",
   "model_code/*.f90",

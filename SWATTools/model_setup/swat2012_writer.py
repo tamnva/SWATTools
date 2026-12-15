@@ -26,6 +26,8 @@ from .qswat_database import indexed_rows, load_reference, range_defaults
 
 PACKAGE_DATA = Path(__file__).resolve().parent.parent / "data"
 LAYOUTS = json.loads((PACKAGE_DATA / "swat2012_layouts.json").read_text(encoding="utf-8"))
+# Keep this spelling identical to the temperature filename written in file.cio.
+TEMPERATURE_WEATHER_FILE = "tmp1.tmp"
 
 
 def swat_name(subbasin: int, hru: int = 0) -> str:
@@ -109,7 +111,8 @@ def write_weather(precipitation_list: Path, temperature_list: Path,
     temp = station_list(temperature_list)
     date_start = None
     day_count = None
-    for stations, columns, name in ((precip, 1, "pcp1.pcp"), (temp, 2, "tmp1.tmp")):
+    for stations, columns, name in ((precip, 1, "pcp1.pcp"),
+                                    (temp, 2, TEMPERATURE_WEATHER_FILE)):
         all_series = []
         for item in stations:
             start, series = daily_series(climate_dir / (item["name"] + ".txt"), columns)

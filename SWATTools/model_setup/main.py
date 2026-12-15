@@ -27,6 +27,7 @@ from .hru_overlay import create_hru_overlay
 from .namelist import PATH_FIELDS, load_config
 from .swat2012_writer import write_txtinout
 from .weather import download_hyras_data, extract_subbasin_weather
+from SWATTools.compile_model.executable import make_executable
 from SWATTools.config import DEFAULT_CONFIG
 
 
@@ -132,7 +133,7 @@ def setup_model_from_config(
         raise ValueError(f"{overlay['unassigned_cells']} basin cells lack land use or soil data")
     txtinout = output / "TxtInOut"
     model = write_txtinout(inputs, gis, txtinout)
-    shutil.copy2(inputs.swat_executable, txtinout / "swat.exe")
+    make_executable(shutil.copy2(inputs.swat_executable, txtinout / "swat.exe"))
     manifest = {"delineation": delineation, "overlay": overlay, "txtinout": model,
                 "config": str(config_path), "namelist": str(inputs.namelist),
                 "input_files": {field: str(getattr(inputs, field)) for field in PATH_FIELDS},

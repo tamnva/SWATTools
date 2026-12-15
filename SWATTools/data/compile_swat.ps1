@@ -1,6 +1,6 @@
 param(
     [string]$Compiler = "C:\rtools44\x86_64-w64-mingw32.static.posix\bin\gfortran.exe",
-    [string]$Output = (Join-Path $PSScriptRoot "swat_compiled.exe"),
+    [string]$Output = (Join-Path $PSScriptRoot "swat_window.exe"),
     [string]$Source = (Join-Path $PSScriptRoot "..\model_code"),
     [string[]]$CompilerFlags = @('-O2', '-ffree-line-length-none', '-fallow-argument-mismatch', '-static')
 )

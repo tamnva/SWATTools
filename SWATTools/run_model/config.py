@@ -18,6 +18,7 @@ from . import get_hru_info, get_sim_time, lhs_range, load_swat_param
 from .swat_sequential import run_swat_sequential
 from .updated_file_content import updated_file_content
 from ..config import DEFAULT_CONFIG, read_config_section
+from ..compile_model.executable import model_executable
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 DEFAULT_RUN_CONFIG = DEFAULT_CONFIG
@@ -172,7 +173,7 @@ def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
     source = path("model_dir")
     if source is None or not (source / "file.cio").is_file():
         raise FileNotFoundError(f"model_dir must contain a prepared SWAT model (file.cio): {source}")
-    executable = path("swat_executable", source / "swat.exe")
+    executable = path("swat_executable", model_executable(source))
     if not executable.is_file():
         raise FileNotFoundError(executable)
     work = path("output_dir", Path.cwd() / "swat-output" / f"ensemble_{uuid4().hex[:12]}")

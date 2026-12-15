@@ -19,6 +19,7 @@ from SWATTools.run_model.rswat_compat import prepare_observed_data
 from SWATTools.run_model.manual_run import manual_performance_table, manual_plot_data, run_manual_swat
 from SWATTools.gui.app_support import background_job_running, session_zip, start_background_job
 from SWATTools.gui.workflow import choose_path, is_hosted_streamlit
+from SWATTools.compile_model.executable import packaged_executable
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
@@ -62,7 +63,7 @@ def initialize_calibration_defaults(
     )
     _sync_default_path(
         "calibration_swat_executable", "_calibration_swat_executable_default",
-        DATA / "swat_compiled.exe",
+        packaged_executable(),
     )
     _sync_default_path(
         "calibration_parameter_file", "_calibration_parameter_file_default",

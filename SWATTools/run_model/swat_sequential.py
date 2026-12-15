@@ -14,6 +14,7 @@ import pandas as pd
 from .get_hru_info import get_hru_info
 from .rswat_compat import get_number_output_var, get_rch_number, read_output_file, read_watout_file
 from .updated_file_content import apply_parameter_set
+from ..compile_model.executable import make_executable
 
 
 def _stop_output_failure(work: Path, context: str, error: Exception) -> NoReturn:
@@ -121,6 +122,7 @@ def run_swat_sequential(
     local_executable = model / executable.name
     if local_executable.resolve() != executable.resolve():
         shutil.copy2(executable, local_executable)
+    make_executable(local_executable)
     if list(output_extraction.columns) != ["FileType", "FileName", "Column", "Reach"]:
         raise ValueError("Expected FileType, FileName, Column, Reach columns")
     allowed_file_types = {"watout.dat", "output.rch", "output.hru", "output.sub"}

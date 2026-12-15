@@ -7,6 +7,8 @@ Read the assigned objective and handoff. Read these project-local skills directl
 - .codex/skills/skill_compile_swat/SKILL.md
 - .codex/skills/skill_python_coding/SKILL.md
 
+For each changes in the fortran code in model_code, add a nearby comment containing `(changed by codex)` and a short explanation of what changed or why. Use the language's comment syntax and extend a relevant existing comment instead of duplicating it.
+
 Prefer existing controls and change source only when the process is absent and implementation is in scope. Return input mappings or patch locations, build and test commands, verification evidence and limitations.
 Stay within the assignment and preserve the frozen objective.
 """

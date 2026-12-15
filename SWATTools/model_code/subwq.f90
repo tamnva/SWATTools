@@ -69,7 +69,8 @@ contains
 
     ! Local variables
     integer(int64) :: j
-    real(real64) :: tp, org_c, ww, xx, yy, zz
+    real(real64), parameter :: min_normal_exponent = log(tiny(1.0_real64))
+    real(real64) :: tp, org_c, ww, xx, yy, zz, oxygen_exponent
 
     j = indices_data%ihru
 
@@ -110,7 +111,14 @@ contains
       if (water_quality_data%soxy < 0.) water_quality_data%soxy = 0.
 
       ! Calculate actual dissolved oxygen concentration
-      water_quality_data%doxq(j) = water_quality_data%soxy * exp(-0.1 * water_quality_data%cbodu(j))
+      oxygen_exponent = -0.1 * water_quality_data%cbodu(j)
+      ! (changed by codex) Treat attenuation below the normal real64 range
+      ! as zero rather than evaluating a subnormal exponential.
+      if (oxygen_exponent <= min_normal_exponent) then
+        water_quality_data%doxq(j) = 0.0_real64
+      else
+        water_quality_data%doxq(j) = water_quality_data%soxy * exp(oxygen_exponent)
+      end if
       if (water_quality_data%doxq(j) < 0.0) water_quality_data%doxq(j) = 0.0
       if (water_quality_data%doxq(j) > water_quality_data%soxy) water_quality_data%doxq(j) = water_quality_data%soxy
     else

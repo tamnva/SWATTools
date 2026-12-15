@@ -210,7 +210,8 @@ contains
     !!
 
     ! Local variables
-    real(real64) :: cbodrch, coef, dcoef, doxrch
+    real(real64), parameter :: min_normal_exponent = log(tiny(1.0_real64))
+    real(real64) :: cbodrch, coef, dcoef, doxrch, oxygen_exponent
 
     integer(int64) :: jrch
     real(real64) :: wtrin, chlin, algin, orgnin, ammoin, nitratin, nitritin
@@ -453,8 +454,14 @@ contains
       doxrch = water_quality_data%soxy
 
       ! Cbod deoxygenation
-      coef = exp(-0.1 * ww)
-      doxrch = coef * doxrch
+      oxygen_exponent = -0.1 * ww
+      ! (changed by codex) Treat attenuation below the normal real64 range
+      ! as zero rather than evaluating a subnormal exponential.
+      if (oxygen_exponent <= min_normal_exponent) then
+        doxrch = 0.0_real64
+      else
+        doxrch = exp(oxygen_exponent) * doxrch
+      end if
 
       ! Benthic sediment oxidation
       coef = 1. - (theta(water_quality_data%rk4(jrch), thrk4, weather_data%wtmp) / 100.)

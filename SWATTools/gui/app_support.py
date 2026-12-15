@@ -37,6 +37,11 @@ class RectangleAreaOverlay(MacroElement):
     var map = {{ this._parent.get_name() }};
     var rectangles = {{ this.rectangles.get_name() }};
     var labels = {{ this.labels.get_name() }};
+    L.drawLocal.draw.toolbar.buttons.rectangle = 'Select a study area in Germany';
+    L.drawLocal.draw.handlers.rectangle.tooltip.start =
+        'Click and drag to select a study area in Germany.';
+    L.drawLocal.draw.handlers.simpleshape.tooltip.end =
+        'Release to finish. This version supports study areas in Germany only.';
     map.on('draw:created', function(event) {
         rectangles.clearLayers();
         labels.clearLayers();
@@ -167,6 +172,10 @@ def clear_generated_outputs() -> None:
 
 
 def select_stage(stage: str) -> None:
+    if stage == "about":
+        st.session_state["about_panel_open"] = True
+        return
+    st.session_state["about_panel_open"] = False
     if stage != st.session_state["active_stage"]:
         st.session_state["active_stage"] = stage
         st.session_state.pop("study_map_seed", None)

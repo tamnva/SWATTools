@@ -1,4 +1,60 @@
 .stApp {background:var(--background-color)}
+.agentic-figure {margin:1.5rem 0;padding:clamp(1rem,3vw,2rem);border:1px solid #829c9860;
+  border-radius:20px;background:var(--secondary-background-color);color:var(--text-color)}
+.agentic-heading h3 {font-size:1.5rem;padding:.5rem 0}
+.agentic-heading p {margin:0 0 1rem}
+.agentic-question {border-left:4px solid #d5a047;padding:.7rem 1rem;margin-bottom:1.4rem}
+.agentic-question strong {display:block}
+.agentic-loop {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.3rem;
+  list-style:none;padding:0 !important;margin:0 !important}
+.agentic-loop li {position:relative;padding:1rem;border:1px solid #829c9860;
+  border-radius:12px;background:var(--background-color);margin:0}
+.agentic-loop li:not(:last-child)::after {content:'→';position:absolute;right:-1.15rem;
+  top:1.2rem;font-size:1.1rem;color:var(--text-color)}
+.agentic-number {display:block;color:#a97014;font-size:1.4rem;font-weight:800;margin-bottom:.6rem}
+.agentic-loop strong {display:block;font-size:1rem}
+.agentic-loop p {font-size:.9rem;line-height:1.55;margin:.6rem 0}
+.agentic-loop small {display:block;font-size:.8rem;border-top:1px solid #829c9840;padding-top:.7rem}
+.agentic-feedback {display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;
+  padding:1rem;margin-top:1rem;border:1px dashed #829c98;border-radius:12px}
+.agentic-feedback > span:last-child {font-size:.85rem}
+.agentic-outcomes {display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem}
+.agentic-outcomes > div {background:#164f4b;color:#fff;padding:1rem;border-radius:12px}
+.agentic-outcomes strong,.agentic-outcomes span {display:block}
+.agentic-outcomes span {font-size:.9rem;margin-top:.4rem;color:#e0f2ec}
+.agentic-figure figcaption {font-size:.8rem;line-height:1.5;margin-top:1rem}
+@media(max-width:1000px) {.agentic-loop {grid-template-columns:1fr 1fr}
+  .agentic-loop li::after {display:none}}
+@media(max-width:600px) {.agentic-loop,.agentic-outcomes {grid-template-columns:1fr}}
+.about-eyebrow {font-size:.75rem;font-weight:700;letter-spacing:.1em}
+.about-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1rem 0}
+.about-cards article {border:1px solid #829c9860;border-top:3px solid #d5a047;
+  border-radius:14px;padding:1.3rem;background:var(--secondary-background-color)}
+.about-cards h3 {font-size:1.15rem;line-height:1.35;margin:.6rem 0;padding:0}
+.about-cards p {font-size:.95rem;line-height:1.65;margin:0}
+.st-key-about_responsibility {border-left:4px solid #d5a047 !important}
+@media(max-width:850px) {.about-cards {grid-template-columns:1fr}}
+/* About is a full-width landing view; workflow navigation restores the sidebar. */
+.stApp:has(.st-key-about_panel) [data-testid="stSidebar"],
+.stApp:has(.st-key-about_panel) [data-testid="stSidebarCollapsedControl"] {
+  display:none !important;
+}
+.stApp:has(.st-key-about_panel) [data-testid="stMain"] {border-left:0 !important}
+/* Scroll the long About content independently of the header navigation. */
+.st-key-about_panel {
+  max-height:calc(100vh - 12rem);
+  max-height:calc(100dvh - 12rem);
+  overflow-y:scroll;
+  scrollbar-gutter:stable;
+  scrollbar-width:auto;
+  scrollbar-color:#799b91 var(--background-color);
+  padding-right:1rem;
+}
+.st-key-about_panel::-webkit-scrollbar {width:12px}
+.st-key-about_panel::-webkit-scrollbar-thumb {
+  background:#799b91;border:3px solid var(--background-color);border-radius:8px;
+}
+@media(max-width:600px) {.st-key-about_panel {max-height:60dvh;padding-right:.5rem}}
 .swat-centered-alert {position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
   z-index:1000000;width:min(34rem,calc(100vw - 2rem));display:grid;
   grid-template-columns:1fr auto;gap:.25rem .9rem;padding:1.05rem 1.15rem;
@@ -134,8 +190,9 @@
   background:transparent !important;
   border:0;
   box-shadow:none;
-  pointer-events:auto;
+  pointer-events:none;
 }
+[data-testid="stToolbar"] button {pointer-events:auto}
 [data-testid="stAppDeployButton"] button {
   color:#e4f2ec !important;
   background:rgba(255,255,255,.12) !important;

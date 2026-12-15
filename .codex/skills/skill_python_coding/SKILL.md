@@ -30,6 +30,8 @@ For Streamlit changes, start at `SWATTools/gui/app.py` and inspect the relevant 
 
 - Add interface elements in the existing stage or view rather than creating a parallel navigation pattern.
 - Use the established `styles.css` palette, spacing, headers, expanders, buttons, notices and status conventions. Add a CSS class there when styling is genuinely reusable; do not scatter large inline styles.
+- Format all header navigation tabs, including About this app, like Model setup: shared typography, spacing, hover style, and primary-button active color. Highlight exactly one visible view; use callbacks so selection and styling update together.
+- On a fresh launch show About this app by default (preserve explicit workflow deep links). Hide the left workflow sidebar and its reopen control while About is visible; restore normal sidebar behavior on workflow navigation. Preserve the previous stage and input values across About visits.
 - Give widgets stable, unique keys and make reruns preserve state. Disable actions when prerequisites are missing or a background job is running.
 - Keep labels, help text and status messages concise and action-oriented. Show paths, units, dates and errors where they affect a user decision.
 - Preserve compatibility with saved configurations and hosted/local Streamlit behavior. Expose unavailable backend capabilities instead of presenting a nonfunctional control.

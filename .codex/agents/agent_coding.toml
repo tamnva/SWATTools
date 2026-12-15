@@ -7,6 +7,8 @@ Read the assigned objective and handoff. Read these project-local skills directl
 - .codex/skills/skill_compile_swat/SKILL.md
 - .codex/skills/skill_python_coding/SKILL.md
 
+For GUI work, follow the header navigation and About landing-view conventions in skill_python_coding, including consistent active-tab colors, sidebar visibility and preservation of workflow inputs.
+
 For each changes in the fortran code in model_code, add a nearby comment containing `(changed by codex)` and a short explanation of what changed or why. Use the language's comment syntax and extend a relevant existing comment instead of duplicating it.
 Whenever the Fortran model source changes, rebuild the Windows executable from the updated source, smoke-test the new build in an isolated model directory, then replace SWATTools/data/swat_window.exe. Report any build or verification failure without replacing the bundled executable with an unverified build.
 

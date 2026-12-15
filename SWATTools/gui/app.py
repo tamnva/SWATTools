@@ -16,6 +16,7 @@ import streamlit as st
 from pyproj import Geod, Transformer
 from shapely.geometry import shape
 from streamlit_folium import st_folium
+from SWATTools.gui.about_view import render_about
 
 from SWATTools.gui.map_view import (attribute_rows, category_legend,
     add_map_notice, add_outlet_picker, compact_map_controls, dem_bounds, dem_overlay, make_map)
@@ -53,6 +54,10 @@ def main() -> None:
     if requested_stage in {"validation", "visualization"}:
         requested_stage = "visualization"
     st.session_state.setdefault(
+        "about_panel_open", requested_stage not in
+        {"model", "calibration", "scenario", "visualization"},
+    )
+    st.session_state.setdefault(
         "active_stage", requested_stage if requested_stage in
         {"model", "calibration", "scenario", "visualization"} else "model",
     )
@@ -63,8 +68,8 @@ def main() -> None:
     with st.container(key="stage_header"):
         st.markdown('<header class="terrain-header"><h1>Soil and Water Assessment Tools - DE</h1></header>',
                     unsafe_allow_html=True)
-        model, arrow_one, calibration, arrow_two, scenario, arrow_three, visualization = st.columns(
-            7, gap="small", vertical_alignment="center",
+        model, arrow_one, calibration, arrow_two, scenario, arrow_three, visualization, about = st.columns(
+            8, gap="small", vertical_alignment="center",
         )
         arrow_one.markdown("&#8594;", unsafe_allow_html=True)
         arrow_two.markdown("&#8594;", unsafe_allow_html=True)
@@ -84,8 +89,15 @@ def main() -> None:
         ):
             column.button(label, key=f"navigate_{stage}",
                           help=help_text,
-                          type="primary" if stage == active_stage else "secondary",
+                          type="primary" if stage == active_stage and not st.session_state["about_panel_open"] else "secondary",
                           on_click=select_stage, args=(stage,))
+        about.button(
+            "About this app",
+            key="about_button",
+            type="primary" if st.session_state["about_panel_open"] else "secondary",
+            help="Learn about SWATTools and the current app workflow.",
+            on_click=select_stage, args=("about",),
+        )
     st.session_state.setdefault("dem_path", str(DEM_LANDUSE_SOIL / "dem.tif"))
     st.session_state.setdefault("dem_source", "Europe DEM")
     st.session_state.setdefault("user_dem_path", "")
@@ -150,6 +162,21 @@ def main() -> None:
         "scenario": "Scenario simulation workflow",
         "visualization": "Visualization workflow",
     }[st.session_state["active_stage"]]
+    if st.session_state.get("about_panel_open"):
+        # Preserve settings owned by widgets while the About view hides them.
+        for key in (
+            "dem_source", "show_reference", "hyras_start_year", "hyras_end_year",
+            "calibration_run_mode", "calibration_plot_variable",
+            "calibration_observed_preview_file", "calibration_add_parameter",
+        ):
+            if key in st.session_state:
+                st.session_state[key] = st.session_state[key]
+        with right.container(key="about_panel"):
+            render_about()
+            if st.button("Back to workflow", key="close_about", type="primary"):
+                st.session_state["about_panel_open"] = False
+                st.rerun()
+        return
     with left:
         st.header(workflow_heading)
         st.caption("Scroll this panel to work through the selected stage.")
@@ -405,7 +432,10 @@ def main() -> None:
             st.session_state["study_drawings"] = event["all_drawings"][-1:]
         drawings = st.session_state.get("study_drawings", [])
         with study_area_controls.container():
-            st.caption("Zoom to your watershed and draw a rectangle that includes the entire upstream basin.")
+            st.caption(
+                "Select a study area in Germany — the current version supports Germany only. "
+                "Zoom to your watershed and draw a rectangle that includes the entire upstream basin."
+            )
             if is_hosted_streamlit() and drawings:
                 selected_area = abs(Geod(ellps="WGS84").geometry_area_perimeter(
                     shape(drawings[-1]["geometry"])

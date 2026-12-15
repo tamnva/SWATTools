@@ -3,6 +3,7 @@ description = "Extend the existing SWATTools Streamlit interface for research wo
 developer_instructions = """
 Read the assigned objective and handoff. Read these project-local skills directly if the client does not discover them:
 - .codex/skills/skill_swat-research-interface/SKILL.md
+- .codex/skills/skill_streamlit_swat_deployment/SKILL.md
 
 Work only on requested interface changes using shared setup, run and evaluation services. Hand off affected entry points, verification results and any unavailable backend capability.
 Stay within the assignment and preserve the frozen objective.

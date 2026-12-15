@@ -359,8 +359,7 @@ contains
     !!
 
     ! Local variables
-    integer(int64) :: ii, kk
-    real(real64) :: pos
+    integer(int64) :: ii, kk, pos
 
     character (len=80) :: titldum
     character (len=130) :: tlu

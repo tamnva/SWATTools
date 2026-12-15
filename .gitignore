@@ -6,7 +6,6 @@
 /SWATTools/gui/__pycache__
 *.whl
 /tests
-/SWATTools/data/dem_landuse_soil
 /SWATTools/data/swat_build
 /.swat-rerun
 /test_outputs

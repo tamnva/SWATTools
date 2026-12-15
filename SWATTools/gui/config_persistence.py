@@ -1,0 +1,115 @@
+"""Helpers for persisting GUI-specific SWAT run configuration."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+from SWATTools.model_setup.main import PACKAGE_CONFIG
+from SWATTools.config import read_config, rebase_setup_paths
+
+DATA = Path(__file__).resolve().parent.parent / "data"
+
+
+def gui_config_path(output_root: Path) -> Path:
+    """Keep the run config separate from both repository configuration files."""
+    target = output_root / "config.json"
+    protected = {PACKAGE_CONFIG.resolve(), DATA.parent.parent / "config.json"}
+    if target.resolve() in protected:
+        target = output_root / "GUI" / "config.json"
+    return target
+
+
+def save_gui_config(
+    inputs: Any,
+    *,
+    output_root: Path,
+    outlet_lon: float,
+    outlet_lat: float,
+    use_hyras: bool,
+    start_year: int | None,
+    end_year: int | None,
+    session_state: Mapping[str, Any],
+    template_config: Path | None = None,
+) -> Path:
+    """Persist GUI workflow inputs beside this run's generated files."""
+    target = gui_config_path(output_root)
+    template = (target if target.is_file() else
+                template_config if template_config and template_config.is_file() else PACKAGE_CONFIG)
+    document = read_config(template)
+    if "model_setup" not in document and "model_run" not in document:
+        document = {"model_setup": document}
+    config = document.setdefault("model_setup", {})
+    source_dem = (
+        session_state["user_dem_path"]
+        if not session_state.get("use_default_data", True)
+        and session_state.get("dem_source") == "User DEM"
+        and session_state.get("user_dem_path")
+        else session_state["dem_path"]
+    )
+    config.update({
+        "dem": str(Path(source_dem).expanduser().resolve()),
+        "landuse": str(inputs.landuse.resolve()),
+        "soil": str(inputs.soil.resolve()),
+        "landuse_lookup": str(inputs.landuse_lookup.resolve()),
+        "soil_lookup": str(inputs.soil_lookup.resolve()),
+        "qswat_database": str(inputs.qswat_database.resolve()),
+        "climate_data_dir": str((DATA / "metero_data").resolve()),
+        "outlet": {"longitude": outlet_lon, "latitude": outlet_lat},
+        "delineation": {
+            "subbasin_area_km2": inputs.subbasin_area_km2,
+            "snap_radius_m": inputs.snap_radius_m,
+        },
+        "hru": {"slope_threshold_percent": inputs.slope_threshold_percent},
+    })
+    # The setup and run workflows use their packaged/model-local executable.
+    config.pop("swat_executable", None)
+    aoi = session_state.get("aoi_coordinates")
+    if aoi:
+        config.update(aoi)
+    optional = config.setdefault("optional", {})
+    default_output_value = session_state.get("default_output_path")
+    is_generated_default = (
+        default_output_value is not None
+        and output_root.resolve() == Path(default_output_value).expanduser().resolve()
+    )
+    optional["output"] = (
+        None if is_generated_default else str(output_root.resolve())
+    )
+    weather = optional.setdefault("weather", {})
+    weather.update({
+        "use_hyras": use_hyras,
+        "start_year": start_year if use_hyras else None,
+        "end_year": end_year if use_hyras else None,
+    })
+    # Keep both sections in the GUI snapshot; moved paths stay absolute.
+    document["model_setup"] = rebase_setup_paths(config, template.parent)
+    run = document.setdefault("model_run", {})
+    for key in ("model_dir", "swat_executable", "output_dir", "parameter_selection",
+                "parameter_metadata", "parameter_sets", "output_extraction"):
+        if isinstance(run.get(key), str):
+            run[key] = str((template.parent / run[key]).resolve())
+    run.update(model_dir=str((output_root / "TxtInOut").resolve()),
+               parameter_metadata=str(Path(session_state.get("calibration_parameter_file")
+                                           or DATA / "swatParam.csv").resolve()))
+    run.pop("swat_executable", None)
+    for setting, key, filename in (
+        ("calibration_ranges", "parameter_selection", "parameter_selection.csv"),
+        ("calibration_outputs", "output_extraction", "output_extraction.csv"),
+    ):
+        table = session_state.get(setting)
+        if table is not None:
+            output_root.mkdir(parents=True, exist_ok=True)
+            table.to_csv(output_root / filename, index=False)
+            if key == "parameter_selection":
+                run.pop("parameters", None)
+            run[key] = str((output_root / filename).resolve())
+    document.setdefault("calibration", {})
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    return target
+
+
+__all__ = ["gui_config_path", "save_gui_config"]

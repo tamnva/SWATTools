@@ -1,0 +1,9 @@
+Parameter,Change,Min,Max,Subbasin,Landuse,Soil,Slope
+GW_DELAY.gw,absolute,50,450,All,All,All,All
+CN2.mgt,relative,-0.25,0.25,All,All,All,All
+SOL_K.sol,relative,-0.25,0.25,All,All,All,All
+ALPHA_BF.gw,replace,0.01,0.4,All,All,All,All
+ESCO.hru,replace,0.5,0.99,All,All,All,All
+SURLAG.hru,replace,0.1,10,All,All,All,All
+CH_K2.rte,replace,0,0.5,All,,,
+SURLAG.bsn,replace,3,6,,,,

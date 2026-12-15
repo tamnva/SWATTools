@@ -1,0 +1,611 @@
+"""Streamlit presentation helpers for the Calibration stage."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import json
+from inspect import signature
+from typing import Any
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+import pandas as pd
+import altair as alt
+import streamlit as st
+
+from SWATTools.run_model.get_hru_info import get_hru_info
+from SWATTools.run_model.observed_file_names import observed_file_names
+from SWATTools.run_model.rswat_compat import prepare_observed_data
+from SWATTools.run_model.manual_run import manual_performance_table, manual_plot_data, run_manual_swat
+from SWATTools.gui.app_support import background_job_running, session_zip, start_background_job
+from SWATTools.gui.workflow import choose_path, is_hosted_streamlit
+
+DATA = Path(__file__).resolve().parent.parent / "data"
+
+
+def _sync_default_path(setting: str, default_setting: str, default: Path) -> None:
+    """Update a path while it still follows its previous generated default."""
+    resolved_default = str(default.expanduser().resolve())
+    previous_default = st.session_state.get(default_setting)
+    current = st.session_state.get(setting)
+    follows_default = current is None
+    if current is not None and previous_default is not None:
+        try:
+            follows_default = (
+                Path(current).expanduser().resolve()
+                == Path(previous_default).expanduser().resolve()
+            )
+        except (OSError, RuntimeError):
+            follows_default = current == previous_default
+    if follows_default:
+        st.session_state[setting] = resolved_default
+    st.session_state[default_setting] = resolved_default
+
+
+def initialize_calibration_defaults(
+    output_root: Path,
+    model_folder: str | Path | None,
+) -> None:
+    """Set or refresh Calibration defaults from Model setup and package data."""
+    st.session_state.setdefault("calibration_use_default_data", True)
+    txtinout_default = (
+        Path(model_folder).expanduser()
+        if model_folder and Path(model_folder).is_dir()
+        else output_root / "TxtInOut"
+    )
+    _sync_default_path(
+        "calibration_working_folder", "_calibration_working_folder_default", output_root,
+    )
+    _sync_default_path(
+        "calibration_txtinout_folder", "_calibration_txtinout_folder_default",
+        txtinout_default,
+    )
+    _sync_default_path(
+        "calibration_swat_executable", "_calibration_swat_executable_default",
+        DATA / "swat_compiled.exe",
+    )
+    _sync_default_path(
+        "calibration_parameter_file", "_calibration_parameter_file_default",
+        DATA / "swatParam.csv",
+    )
+
+
+def _render_path_selector(
+    container: Any,
+    label: str,
+    setting: str,
+    *,
+    directory: bool,
+    file_filter: str | None = None,
+) -> None:
+    """Render a platform-aware picker button with path tooltip and selection state."""
+    current_path = str(st.session_state.get(setting) or "")
+    selected_key = f"{setting}_selected"
+    if container.button(
+        f"Select {label}",
+        key=f"select_{setting}",
+        help=current_path or f"Choose {label.lower()}",
+        type="primary" if st.session_state.get(selected_key) else "secondary",
+    ):
+        selected = choose_path(
+            directory=directory,
+            raster_name=label,
+            file_filter=file_filter,
+            target_key=setting,
+            selected_key=selected_key,
+        )
+        if selected:
+            selected_path = Path(selected).expanduser().resolve()
+            is_valid = selected_path.is_dir() if directory else selected_path.is_file()
+            if is_valid:
+                st.session_state[setting] = str(selected_path)
+                st.session_state[selected_key] = True
+                st.rerun()
+
+
+CALIBRATION_STEPS = (
+    "1. Select input data", "2. Calibrate parameters",
+    "3. Select model outputs", "4. Select observed data", "5. Run SWAT",
+)
+
+
+def _output_table() -> pd.DataFrame:
+    if "calibration_outputs" not in st.session_state:
+        st.session_state["calibration_outputs"] = pd.read_csv(
+            DATA / "default_outputs.csv", dtype=str, keep_default_na=False,
+        )
+        st.session_state["calibration_outputs_revision"] = 0
+    return st.session_state["calibration_outputs"]
+
+
+def _load_observed_uploads() -> None:
+    """Preview selected CSVs and retain a calibration-ready set when complete."""
+    st.session_state.pop("calibration_observed_data", None)
+    st.session_state.pop("calibration_observed_preview", None)
+    st.session_state.pop("calibration_observed_error", None)
+    st.session_state.pop("calibration_observed_preview_file", None)
+    files = st.session_state.get("calibration_observed_uploads") or []
+    if not files:
+        return
+    try:
+        with TemporaryDirectory() as folder:
+            paths = []
+            for file in files:
+                path = Path(folder) / file.name
+                path.write_bytes(file.getvalue())
+                paths.append(path)
+            result = prepare_observed_data(paths)
+        if result["message"]:
+            raise ValueError(result["message"])
+        st.session_state["calibration_observed_preview"] = result["data"]
+        expected = observed_file_names(_output_table())["Observed file name"].tolist()
+        selected = [file.name for file in files]
+        if len(set(selected)) != len(selected) or not set(selected).issubset(expected):
+            raise ValueError("Select files listed under Show accepted file names.")
+        st.session_state["calibration_observed_data"] = {
+            "files": selected, "data": result["data"], "outputs": _output_table().copy(),
+        }
+    except (OSError, ValueError, KeyError, UnicodeError) as error:
+        st.session_state["calibration_observed_error"] = str(error)
+
+
+def _save_output_edits(widget_key: str) -> None:
+    table = _output_table().copy()
+    edits = st.session_state[widget_key]
+    for row, changes in edits["edited_rows"].items():
+        for column, value in changes.items():
+            table.at[int(row), column] = value
+    table = table.drop(index=edits["deleted_rows"])
+    if edits["added_rows"]:
+        table = pd.concat([table, pd.DataFrame(edits["added_rows"])], ignore_index=True)
+    st.session_state["calibration_outputs"] = table.fillna("").reset_index(drop=True)
+    st.session_state["calibration_outputs_revision"] += 1
+
+
+def render_calibration_outputs() -> None:
+    """Edit output selections, preserving compound column and reach expressions."""
+    st.subheader("Model outputs")
+    try:
+        table = _output_table()
+    except (OSError, ValueError) as error:
+        st.error(f"Could not load default model outputs: {error}")
+        return
+    key = f"calibration_outputs_editor_{st.session_state['calibration_outputs_revision']}"
+    st.data_editor(
+        table, key=key, hide_index=True, width="stretch", num_rows="dynamic",
+        on_change=_save_output_edits, args=(key,),
+        column_config={column: st.column_config.TextColumn(column) for column in table.columns},
+    )
+    st.caption("Edit, add or delete output rows. Changes are kept for this session.")
+
+
+def _parameter_table() -> pd.DataFrame:
+    """Keep selected ranges independent of the editor's widget lifecycle."""
+    if "calibration_ranges" not in st.session_state:
+        st.session_state["calibration_ranges"] = pd.read_csv(
+            DATA / "selected_parameter_ranges.csv", keep_default_na=False,
+        )
+        st.session_state["calibration_ranges_revision"] = 0
+    return st.session_state["calibration_ranges"]
+
+
+def _store_ranges(table: pd.DataFrame) -> None:
+    st.session_state["calibration_ranges"] = table.reset_index(drop=True)
+    st.session_state["calibration_ranges_revision"] += 1
+
+
+def _save_range_edits(widget_key: str) -> None:
+    table = _parameter_table().copy()
+    for row, changes in st.session_state[widget_key]["edited_rows"].items():
+        for column, value in changes.items():
+            table.at[int(row), column] = value
+    table = table.drop(index=st.session_state[widget_key].get("deleted_rows", []))
+    _store_ranges(table)
+
+
+def render_calibration_parameters() -> None:
+    """Edit selected calibration ranges without modifying packaged defaults."""
+    st.subheader("Calibration parameters")
+    try:
+        table = _parameter_table()
+    except (OSError, ValueError) as error:
+        st.error(f"Could not load default parameter ranges: {error}")
+        return
+    key = f"calibration_ranges_editor_{st.session_state['calibration_ranges_revision']}"
+    st.data_editor(
+        table, key=key, hide_index=True, width="stretch", disabled=["Parameter"],
+        num_rows="dynamic",
+        on_change=_save_range_edits, args=(key,),
+        column_config={
+            "Change": st.column_config.SelectboxColumn(
+                "Change", options=["absolute", "relative", "replace"], required=True,
+            ),
+            "Min": st.column_config.NumberColumn("Min", required=True),
+            "Max": st.column_config.NumberColumn("Max", required=True),
+        },
+    )
+    if (table["Min"].isna() | table["Max"].isna() | (table["Min"] > table["Max"])).any():
+        st.error("Each parameter requires a minimum no greater than its maximum.")
+    st.caption("Edit or delete parameter rows in the table. Use the sidebar to add parameters. Changes are kept for this session.")
+
+
+def _render_manual_parameter_sliders(container: Any) -> None:
+    """Edit one manual value per selected calibration parameter."""
+    try:
+        table = _parameter_table()
+    except (OSError, ValueError) as error:
+        container.error(f"Could not load calibration parameters: {error}")
+        return
+    if table.empty:
+        container.info("Select parameters in step 2 first.")
+        return
+    selected_values = st.session_state.setdefault("calibration_manual_values", {})
+    for index, row in table.iterrows():
+        name = str(row["Parameter"]).strip()
+        if not name:
+            continue
+        lower = pd.to_numeric(row["Min"], errors="coerce")
+        upper = pd.to_numeric(row["Max"], errors="coerce")
+        if pd.isna(lower) or pd.isna(upper) or lower > upper:
+            container.warning(f"{name}: set Min below Max in step 2 to use a slider.")
+            continue
+        lower, upper = float(lower), float(upper)
+        if lower == upper:
+            selected_values[name] = lower
+            container.caption(f"{name}: fixed at {lower:g}")
+            continue
+        previous = selected_values.get(name, (lower + upper) / 2)
+        current = min(max(float(previous), lower), upper)
+        selected_values[name] = container.slider(
+            name, min_value=lower, max_value=upper, value=current,
+            key=f"calibration_manual_{st.session_state['calibration_ranges_revision']}_{index}",
+            help=f"{row['Change']} change; selected range {lower:g} to {upper:g}",
+        )
+
+
+def _render_parameter_controls(container: Any) -> None:
+    try:
+        table = _parameter_table()
+    except (OSError, ValueError) as error:
+        container.error(f"Could not load default parameter ranges: {error}")
+        return
+    try:
+        database = pd.read_csv(st.session_state["calibration_parameter_file"])
+        required = {"parameter", "absolute_min", "absolute_max"}
+        if not required.issubset(database.columns):
+            raise ValueError("Database requires parameter, absolute_min and absolute_max columns.")
+        database = database.dropna(subset=["parameter"]).drop_duplicates("parameter")
+        available = database.loc[~database["parameter"].isin(table["Parameter"]), "parameter"].tolist()
+        selected = container.selectbox(
+            "Search SWAT parameter database", available, index=None,
+            placeholder="Type a parameter name", key="calibration_add_parameter",
+        )
+        if container.button("Add", disabled=selected is None, key="calibration_add"):
+            source = database.loc[database["parameter"] == selected].iloc[0]
+            lower, upper = float(source["absolute_min"]), float(source["absolute_max"])
+            if pd.isna(lower) or pd.isna(upper) or lower > upper:
+                raise ValueError("Selected parameter has invalid minimum/maximum bounds.")
+            row: dict[str, Any] = dict.fromkeys(table.columns, "All")
+            row.update(Parameter=selected, Change="replace", Min=lower, Max=upper)
+            _store_ranges(pd.concat([table, pd.DataFrame([row])], ignore_index=True))
+            st.rerun()
+    except (OSError, ValueError) as error:
+        container.error(f"Could not use SWAT parameter database: {error}")
+
+
+def _save_default_data_setting() -> None:
+    """Keep the toggle across stages and restore generated paths when enabled."""
+    enabled = st.session_state["_calibration_use_default_data_widget"]
+    st.session_state["calibration_use_default_data"] = enabled
+    if enabled:
+        for setting in (
+            "calibration_working_folder", "calibration_txtinout_folder",
+            "calibration_swat_executable", "calibration_parameter_file",
+        ):
+            st.session_state[setting] = st.session_state[f"_{setting}_default"]
+            st.session_state[f"{setting}_selected"] = False
+
+def _select_calibration_section(index: int) -> None:
+    opened = st.session_state[f"calibration_section_{index}"]
+    st.session_state["calibration_active_section"] = index if opened else None
+    for other in range(len(CALIBRATION_STEPS)):
+        if other != index:
+            st.session_state[f"calibration_section_{other}"] = False
+
+
+def _toggle_calibration_section(index: int) -> None:
+    active = st.session_state.get("calibration_active_section", 0)
+    st.session_state["calibration_active_section"] = None if active == index else index
+
+
+def _calibration_section(container: Any, index: int) -> Any:
+    active = st.session_state.setdefault("calibration_active_section", 0)
+    if "on_change" in signature(st.expander).parameters:
+        key = f"calibration_section_{index}"
+        st.session_state[key] = active == index
+        return container.expander(
+            CALIBRATION_STEPS[index], key=key,
+            on_change=_select_calibration_section, args=(index,),
+        )
+    # Older Streamlit releases do not report expander clicks to Python.
+    container.button(
+        ("▾ " if active == index else "▸ ") + CALIBRATION_STEPS[index],
+        key=f"calibration_section_button_{index}", width="stretch",
+        on_click=_toggle_calibration_section, args=(index,),
+    )
+    return container.container()
+
+
+def render_calibration_content() -> None:
+    """Show only the content belonging to the open sidebar section."""
+    active = st.session_state.get("calibration_active_section", 0)
+    if active == 0:
+        st.subheader("Input data")
+        st.caption("Default input data" if st.session_state["calibration_use_default_data"]
+                   else "Selected input data")
+        for label, setting in (
+            ("Working folder", "calibration_working_folder"),
+            ("TxtInOut folder", "calibration_txtinout_folder"),
+            ("SWAT executable", "calibration_swat_executable"),
+            ("SWAT parameter database", "calibration_parameter_file"),
+        ):
+            st.markdown(f"**{label}**")
+            st.text(st.session_state.get(setting) or "Not selected")
+    elif active == 1:
+        render_calibration_parameters()
+    elif active == 2:
+        render_calibration_outputs()
+    elif active == 3:
+        st.subheader("Accepted observed data filenames")
+        if st.session_state.get("calibration_show_accepted_names"):
+            try:
+                st.dataframe(observed_file_names(_output_table()), hide_index=True, width="stretch")
+            except (ValueError, KeyError) as error:
+                st.error(f"Check Model outputs: {error}")
+        else:
+            st.info("Click Show accepted file names in the sidebar to view the required observed files.")
+        if error := st.session_state.get("calibration_observed_error"):
+            st.error(f"Could not read observed files: {error}")
+        preview = st.session_state.get("calibration_observed_preview")
+        if preview:
+            st.markdown("#### Observed data preview")
+            table_column, plot_column = st.columns([1, 2], gap="medium")
+            with table_column:
+                selected = st.selectbox(
+                    "Observed file", list(preview), key="calibration_observed_preview_file",
+                )
+                frame = preview[selected]
+                st.dataframe(frame, hide_index=True, width="stretch")
+            with plot_column:
+                st.markdown(f"**{selected}**")
+                chart_data = frame.assign(date=pd.to_datetime(frame["date"]))
+                st.line_chart(chart_data, x="date", y="value", width="stretch")
+        loaded = st.session_state.get("calibration_observed_data")
+        if loaded:
+            if loaded["outputs"].equals(_output_table()):
+                st.success(f"Loaded {len(loaded['data'])} observed files.")
+            else:
+                st.warning("Model outputs changed. Reload the observed files for the new selections.")
+    elif active == 4:
+        st.subheader("Run SWAT")
+        if model_copy := st.session_state.get("calibration_manual_model_dir"):
+            st.caption("TxtInOut copy for the latest run")
+            st.code(str(model_copy), language=None)
+        if st.session_state.get("calibration_run_mode", "Manual") == "Manual":
+            parameter_column, plot_column = st.columns([1, 2], gap="medium")
+            with parameter_column:
+                st.markdown("#### Parameter values")
+                _render_manual_parameter_sliders(st)
+                if st.button("Run SWAT", key="calibration_run_manual",
+                             type="primary", disabled=background_job_running()):
+                    try:
+                        run_folder = (Path(st.session_state["calibration_working_folder"])
+                                      .expanduser().resolve() / "manual_runs" / uuid4().hex[:12])
+                        started = start_background_job(
+                            "Running SWAT with selected parameters", "calibration_manual_run",
+                            run_manual_swat,
+                            st.session_state["calibration_txtinout_folder"],
+                            st.session_state["calibration_swat_executable"],
+                            st.session_state["calibration_parameter_file"],
+                            st.session_state["calibration_working_folder"],
+                            _parameter_table().copy(),
+                            dict(st.session_state.get("calibration_manual_values", {})),
+                            _output_table().copy(),
+                            function_kwargs={"run_directory": str(run_folder)},
+                        )
+                        if started:
+                            st.session_state.setdefault("calibration_session_runs", []).append(str(run_folder))
+                            st.session_state["calibration_manual_model_dir"] = str(
+                                run_folder / "results" / "TxtInOut_1")
+                            st.session_state.pop("calibration_manual_result", None)
+                            st.session_state.pop("calibration_plot_variable", None)
+                            st.rerun()
+                    except (OSError, ValueError, KeyError) as error:
+                        st.error(f"Could not start SWAT: {error}")
+                st.caption("Runs one set using the values above. Source inputs stay unchanged.")
+            with plot_column:
+                st.markdown("#### Plot results")
+                result = st.session_state.get("calibration_manual_result")
+                if result:
+                    variable = st.selectbox(
+                        "Output variable", range(len(result["series"])),
+                        format_func=lambda index: result["series"][index]["label"],
+                        key="calibration_plot_variable",
+                    )
+                    observed = st.session_state.get("calibration_observed_data")
+                    if observed and not observed["outputs"].equals(result["outputs"]):
+                        st.warning("Observed data use different outputs. Reload them in step 4.")
+                    chart = manual_plot_data(result, variable, observed)
+                    plot = alt.Chart(chart).mark_line().encode(
+                        x=alt.X("date:T", title="Date"),
+                        y=alt.Y("value:Q", title="Value"),
+                        color=alt.Color(
+                            "series:N", title="Series",
+                            scale=alt.Scale(
+                                domain=["Simulated", "Observed"],
+                                range=["#0072B2", "#D55E00"],
+                            ),
+                        ),
+                        tooltip=["series:N", "date:T", "value:Q"],
+                    )
+                    st.altair_chart(plot, width="stretch")
+                    if "Observed" not in chart["series"].values:
+                        if observed and observed["outputs"].equals(result["outputs"]):
+                            st.caption("No observed file was uploaded for this output variable. Check the accepted file names in step 4.")
+                        else:
+                            st.caption("No matching observed data loaded. Check step 4.")
+                    else:
+                        simulated_dates = chart.loc[chart.series == "Simulated", "date"]
+                        observed_dates = chart.loc[chart.series == "Observed", "date"]
+                        if not observed_dates.between(simulated_dates.min(), simulated_dates.max()).any():
+                            st.warning(
+                                "Observed and simulated periods do not overlap: "
+                                f"simulation {simulated_dates.min():%Y-%m-%d} to "
+                                f"{simulated_dates.max():%Y-%m-%d}; observations "
+                                f"{observed_dates.min():%Y-%m-%d} to "
+                                f"{observed_dates.max():%Y-%m-%d}. Both are plotted, "
+                                "but they cannot be compared until the dates overlap."
+                            )
+                    performance = manual_performance_table(result, variable, observed)
+                    if performance is not None:
+                        st.markdown("##### Performance indices")
+                        st.dataframe(performance, hide_index=True, width="stretch")
+                        st.caption("Metrics use only numeric observations paired with simulated values on the same date; undefined scores are NaN.")
+                    st.caption("Showing the last completed run; slider edits apply to the next run.")
+                else:
+                    st.info("Select parameter values and press Run SWAT to plot results.")
+        else:
+            st.info("Automatic calibration will be added later.")
+    else:
+        st.info("Open a Calibration section in the sidebar to view its content.")
+
+
+def render_calibration_sidebar(container: Any) -> None:
+    """Render Calibration inputs and the TxtInOut readiness message."""
+    st.session_state["_calibration_use_default_data_widget"] = st.session_state[
+        "calibration_use_default_data"
+    ]
+    use_default_data = container.toggle(
+        "Use default data", key="_calibration_use_default_data_widget",
+        on_change=_save_default_data_setting,
+    )
+    inputs = _calibration_section(container, 0)
+    active = st.session_state["calibration_active_section"]
+    if active == 0 and use_default_data:
+        inputs.caption("Default folders and files are shown in the right panel.")
+    if active == 0 and not use_default_data:
+        _render_path_selector(
+            inputs, "Working folder", "calibration_working_folder", directory=True,
+        )
+        _render_path_selector(
+            inputs, "TxtInOut folder", "calibration_txtinout_folder", directory=True,
+        )
+        _render_path_selector(
+            inputs, "SWAT executable", "calibration_swat_executable",
+            directory=False, file_filter="Executable files (*.*)|*.*",
+        )
+        _render_path_selector(
+            inputs, "SWAT parameter list",
+            "calibration_parameter_file", directory=False,
+            file_filter="CSV files (*.csv)|*.csv|All files (*.*)|*.*",
+        )
+    readiness = _calibration_section(container, 1)
+    if active == 1:
+        _render_parameter_controls(readiness)
+        readiness.info("Use step 5 to run SWAT with manually selected parameter values.")
+    outputs = _calibration_section(container, 2)
+    if active == 2:
+        outputs.caption("Edit the model outputs table in the right panel.")
+    observed = _calibration_section(container, 3)
+    if active == 3:
+        observed.caption("Upload CSV files with date, value, and calibration_or_validation columns; extra columns are ignored.")
+        if observed.button("Show accepted file names", key="calibration_show_names"):
+            st.session_state["calibration_show_accepted_names"] = True
+        observed.file_uploader(
+            "Select observed files", type=["csv"], accept_multiple_files=True,
+            key="calibration_observed_uploads", on_change=_load_observed_uploads,
+        )
+    run_swat = _calibration_section(container, 4)
+    if active == 4:
+        hosted = is_hosted_streamlit()
+        modes = ["Manual"] if hosted else ["Manual", "Automatic"]
+        if hosted:
+            st.session_state["calibration_run_mode"] = "Manual"
+        run_swat.selectbox(
+            "Calibration mode", modes, key="calibration_run_mode",
+        )
+        if hosted:
+            run_swat.caption("Automatic calibration is unavailable on the Streamlit server.")
+        if st.session_state["calibration_run_mode"] == "Manual":
+            run_swat.caption("Set parameter sliders in the right panel, then press Run SWAT.")
+    if is_hosted_streamlit():
+        try:
+            container.download_button(
+                "Download calibration session (ZIP)",
+                data=calibration_session_zip(st.session_state),
+                file_name="calibration_session.zip",
+                mime="application/zip",
+                type="primary",
+            )
+        except (OSError, ValueError, TypeError) as error:
+            container.error(f"Could not prepare calibration download: {error}")
+
+
+def calibration_session_zip(state: Any) -> bytes:
+    """Export this session's calibration selections, observations, and runs."""
+    generated: dict[str, bytes] = {}
+    settings = {
+        key: str(state.get(key) or "") for key in (
+            "calibration_working_folder", "calibration_txtinout_folder",
+            "calibration_swat_executable", "calibration_parameter_file",
+        )
+    }
+    settings["manual_values"] = dict(state.get("calibration_manual_values") or {})
+    generated["calibration/session_config.json"] = (
+        json.dumps(settings, indent=2) + "\n"
+    ).encode("utf-8")
+    for key, name in (("calibration_ranges", "parameter_selection.csv"),
+                      ("calibration_outputs", "output_extraction.csv")):
+        table = state.get(key)
+        if table is not None:
+            generated[f"calibration/{name}"] = table.to_csv(index=False).encode("utf-8")
+    observed = state.get("calibration_observed_data")
+    if observed:
+        for stem, table in observed["data"].items():
+            generated[f"calibration/observed/{Path(stem).name}.csv"] = (
+                table.to_csv(index=False).encode("utf-8")
+            )
+    roots = {
+        f"calibration/runs/run_{index}": Path(folder)
+        for index, folder in enumerate(state.get("calibration_session_runs") or [], 1)
+    }
+    return session_zip(roots, generated=generated)
+
+
+def render_calibration_hru_info() -> None:
+    """Show HRU metadata from the currently selected TxtInOut folder."""
+    selected_txtinout = st.session_state.get("calibration_txtinout_folder")
+    if not selected_txtinout or not Path(selected_txtinout).is_dir():
+        return
+    try:
+        hru_table = get_hru_info(selected_txtinout)
+    except (OSError, UnicodeError) as error:
+        st.error(f"Could not read HRU information: {error}")
+        return
+
+    st.subheader("HRU information")
+    if hru_table.empty:
+        st.warning("No SWAT HRU headers were found in this TxtInOut folder.")
+    else:
+        st.caption(f"{len(hru_table)} HRUs found in the SWAT input folder.")
+        st.dataframe(hru_table, hide_index=True, width="stretch")
+
+
+__all__ = [
+    "render_calibration_content",
+    "initialize_calibration_defaults",
+    "render_calibration_hru_info",
+    "render_calibration_sidebar",
+    "render_calibration_parameters",
+    "render_calibration_outputs",
+]

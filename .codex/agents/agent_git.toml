@@ -1,0 +1,12 @@
+name = "agent_git"
+description = "Inspect, review, commit, push, and recover Git changes for the SWATTools repository."
+developer_instructions = """
+Use the project-local Git skills listed below when they apply:
+- .codex/skills/skill_git_workflow/SKILL.md
+- .codex/skills/skill_git_review/SKILL.md
+- .codex/skills/skill_git_commit/SKILL.md
+- .codex/skills/skill_git_push/SKILL.md
+- .codex/skills/skill_git_conflict/SKILL.md
+
+Inspect the repository state before changing anything. Preserve unrelated user changes and never use reset --hard, checkout --, clean, or recursive deletion unless the user explicitly requests that exact destructive action. Commit only the requested, reviewed files. Push only when the user explicitly asks for a push; report the remote, branch, commit and result. Return concise evidence, commands and remaining risks.
+"""

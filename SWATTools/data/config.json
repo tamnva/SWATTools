@@ -1,0 +1,87 @@
+﻿{
+  // Model setup: GIS, weather and SWAT input generation.
+  "model_setup": {
+    // Input DEM raster; all relative paths start beside this config.
+    "dem": "dem_landuse_soil/dem.tif",
+    // Land-use raster covering the model area.
+    "landuse": "dem_landuse_soil/landuse.tif",
+    // Soil raster covering the model area.
+    "soil": "dem_landuse_soil/soil.tif",
+    // Maps land-use raster IDs to SWAT codes.
+    "landuse_lookup": "dem_landuse_soil/landuse_lookup.csv",
+    // Maps soil raster IDs to database soil names.
+    "soil_lookup": "dem_landuse_soil/soil_lookup.csv",
+    // Reference database for soil, land-use and model defaults.
+    "qswat_database": "QSWATRef2012.sqlite",
+    // Weather source/cache folder; HYRAS creates station lists.
+    "climate_data_dir": "metero_data",
+    // Area-of-interest latitude range in WGS84 degrees.
+    "latitude_min_max": [51.6, 51.9],
+    // Area-of-interest longitude range in WGS84 degrees.
+    "longitude_min_max": [10.5, 10.9],
+    // Watershed outlet in WGS84 degrees.
+    "outlet": {
+      // Outlet longitude.
+      "longitude": 10.724196,
+      // Outlet latitude.
+      "latitude": 51.816741
+    },
+    // Watershed delineation controls.
+    "delineation": {
+      // Minimum drainage area for stream initiation, in km2.
+      "subbasin_area_km2": 5.0,
+      // Maximum distance to snap the outlet onto a stream, in metres.
+      "snap_radius_m": 2000.0
+    },
+    // Hydrological response unit settings.
+    "hru": {
+      // Slope percentage separating the two HRU slope classes.
+      "slope_threshold_percent": 10.0
+    },
+    // Setup output location and weather acquisition options.
+    "optional": {
+      // Setup destination; null selects a temporary folder.
+      "output": null,
+      // Download/extract measured HYRAS weather when enabled.
+      "weather": {
+        // False uses existing station lists and climate files instead.
+        "use_hyras": true,
+        // First weather year; null uses the workflow default.
+        "start_year": 2010,
+        // Last weather year; null uses the workflow default.
+        "end_year": 2020
+      }
+    }
+  },
+  // Model execution: run a prepared model, with or without parameter sets.
+  "model_run": {
+    // Prepared model folder; independent of the setup destination above.
+    "model_dir": "../../tests/TxtInOut",
+    // New results folder; null creates a unique ./swat-output folder.
+    "output_dir": null,
+    // Number of sampled sets; ignored when a CSV supplies sets.
+    "n_parameter_sets": 2,
+    // Maximum parallel SWAT runs; 1 is sequential.
+    "n_workers": 2,
+    // Sampling seed; null is random. Ignored for supplied CSV sets.
+    "seed": 42,
+    // Maximum runtime in seconds for each simulation.
+    "timeout_seconds": 3600,
+    // CSV with parameter names, ranges, change methods and unit filters.
+    "parameter_selection": "selected_parameter_ranges.csv",
+    // Parameter layout CSV; null uses bundled metadata.
+    "parameter_metadata": "swatParam.csv",
+    // CSV with parameter-name headers; rows replace sampled sets.
+    "parameter_sets": null,
+    // CSV listing output files, columns and unit IDs to extract.
+    "output_extraction": "default_outputs.csv",
+    // First extraction date (YYYY-MM-DD); null uses post-warmup start.
+    "evaluation_start": null,
+    // Last extraction date (YYYY-MM-DD); null uses simulation end.
+    "evaluation_end": null,
+    // Keep inputs and raw outputs for every set when true.
+    "save_snapshots": false
+  },
+  // Reserved for automatic calibration; not executed by either CLI yet.
+  "calibration": {}
+}

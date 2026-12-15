@@ -1,0 +1,184 @@
+.stApp {background:var(--background-color)}
+.swat-centered-alert {position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  z-index:1000000;width:min(34rem,calc(100vw - 2rem));display:grid;
+  grid-template-columns:1fr auto;gap:.25rem .9rem;padding:1.05rem 1.15rem;
+  border:1px solid;border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.28);
+  font:500 .95rem/1.45 system-ui,sans-serif;
+  animation:swat-alert-dismiss 5s ease forwards}
+@keyframes swat-alert-dismiss {
+  0%,88% {opacity:1;visibility:visible}
+  100% {opacity:0;visibility:hidden;pointer-events:none}
+}
+.swat-centered-alert-title {font-weight:750;grid-column:1}
+.swat-centered-alert-message {grid-column:1;overflow-wrap:anywhere}
+.swat-centered-alert button {grid-column:2;grid-row:1 / span 2;align-self:start;
+  border:0;background:transparent;font-size:1.5rem;line-height:1;cursor:pointer;padding:0 .15rem}
+.swat-centered-alert-error {background:#fff1f2;color:#9f1239;border-color:#fda4af}
+.swat-centered-alert-error button {color:#9f1239}
+.swat-centered-alert-warning {background:#fffbeb;color:#92400e;border-color:#fbbf24}
+.swat-centered-alert-warning button {color:#92400e}
+/* Folium map controls (also loaded into the map iframe). */
+.leaflet-control-layers,
+.leaflet-control-scale,
+.leaflet-control-attribution,
+.leaflet-control-zoom a,
+.leaflet-draw-toolbar a {font-size:11px !important;line-height:1.35 !important}
+.leaflet-control-layers label {font-size:11px !important;line-height:1.35 !important}
+.leaflet-control-layers {padding:3px 6px !important}
+.leaflet-control-scale-line {font-size:10px !important}
+
+/* Category legend: same tab20 palette used by the raster overlays. */
+.legend-swatch {display:inline-block;width:.8em;height:.8em;margin-right:.25em}
+.legend-color-0 {background:#1f77b4}
+.legend-color-1 {background:#aec7e8}
+.legend-color-2 {background:#ff7f0e}
+.legend-color-3 {background:#ffbb78}
+.legend-color-4 {background:#2ca02c}
+.legend-color-5 {background:#98df8a}
+.legend-color-6 {background:#d62728}
+.legend-color-7 {background:#ff9896}
+.legend-color-8 {background:#9467bd}
+.legend-color-9 {background:#c5b0d5}
+.legend-color-10 {background:#8c564b}
+.legend-color-11 {background:#c49c94}
+.legend-color-12 {background:#e377c2}
+.legend-color-13 {background:#f7b6d2}
+.legend-color-14 {background:#7f7f7f}
+.legend-color-15 {background:#c7c7c7}
+.legend-color-16 {background:#bcbd22}
+.legend-color-17 {background:#dbdb8d}
+.legend-color-18 {background:#17becf}
+.legend-color-19 {background:#9edae5}
+
+.st-key-stage_header {background:linear-gradient(110deg,#113e4a,#176451);color:white;
+  padding:1rem 1.5rem .8rem;border-radius:16px}
+/* Match map width to the banner across Streamlit's centered content gutters. */
+[data-testid="stMainBlockContainer"] > div {max-width:none !important}
+.stMainBlockContainer [data-testid="stIFrame"] {width:100% !important}
+.terrain-header h1 {color:white;font-size:1.8rem;padding:0;margin:0 10rem .35rem 0}
+.terrain-header p {color:#dcf4ea;margin:.15rem 0 0}
+.st-key-stage_header :is(.stHorizontalBlock, [data-testid="stHorizontalBlock"]) {
+  display:flex !important;
+  justify-content:flex-start !important;
+  flex-wrap:wrap;
+  gap:.25rem !important;
+}
+.st-key-stage_header :is(.stColumn, [data-testid="stColumn"]) {
+  flex:0 0 auto !important;
+  width:max-content !important;
+  min-width:0 !important;
+}
+.st-key-stage_header [data-testid="stMarkdownContainer"] p {color:inherit}
+.st-key-stage_header .stButton button {background:transparent;color:#e4f2ec;
+  border-color:transparent;font-weight:600}
+.st-key-stage_header .stButton button:hover {background:rgba(255,255,255,.13);color:white}
+.st-key-stage_header .stButton button[kind="primary"] {
+  background:#f0b45b;color:#173b3b;box-shadow:none}
+/* Match the Model setup button when its workflow tooltip is open. */
+[data-testid="stTooltipContent"],
+[data-baseweb="tooltip"] > div,
+[role="tooltip"] {
+  background:#f0b45b !important;
+  color:#173b3b !important;
+  border-color:#f0b45b !important;
+}
+[data-testid="stTooltipContent"] p,
+[data-testid="stTooltipContent"] li,
+[data-baseweb="tooltip"] p,
+[data-baseweb="tooltip"] li,
+[role="tooltip"] p,
+[role="tooltip"] li {color:#173b3b !important}
+/* Highlight the next workflow step. #009e7 is represented as the valid CSS
+   six-digit color #009e70. */
+[class*="st-key-workflow_stage_"][class*="_active"] [data-testid="stExpander"] summary,
+[class*="st-key-workflow_stage_"][class*="_active"] [data-testid="stExpander"] summary p {
+  background:#009e70 !important;
+  color:white !important;
+}
+[class*="st-key-workflow_stage_"][class*="_active"] [data-testid="stExpander"] summary {
+  border:1px solid #009e70 !important;
+}
+/* Workflow buttons start as Streamlit primary buttons; completed stages turn blue. */
+[class*="st-key-workflow_stage_"][class*="_done"] [data-testid="stButton"] button,
+[class*="st-key-workflow_stage_"][class*="_done"] [data-testid="stDownloadButton"] button {
+  background:#1E88E5 !important;
+  border-color:#1E88E5 !important;
+  color:white !important;
+}
+/* The Streamlit header is docked at the bottom, so its default top reserve is unnecessary. */
+[data-testid="stMainBlockContainer"] {padding-top:.25rem !important}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] {padding-top:1rem !important}
+/* Align the first sidebar heading with the SWAT Europe title. */
+[data-testid="stSidebarUserContent"] {margin-top:-56px !important}
+/* Reduce the wide default page gutters so the map sits closer to the sidebar and window edge. */
+[data-testid="stMainBlockContainer"] {
+  padding-left:2.00rem !important;
+  padding-right:1.25rem !important;
+}
+/* A modest gutter separates the workflow sidebar from the map panel. */
+[data-testid="stSidebar"] {border-right:0 !important}
+[data-testid="stMain"] {border-left:1.25rem solid transparent}
+/* Streamlit's sidebar is the hideable, independently scrollable workflow panel. */
+[data-testid="stSidebar"] > div:first-child {overflow-y:auto;max-height:calc(100vh - 4.5rem)}
+/* Keep Streamlit's Stop/Deploy controls inside the title banner. */
+[data-testid="stHeader"] {
+  top:8px !important;
+  bottom:auto !important;
+  background:transparent !important;
+  pointer-events:none;
+  z-index:1000;
+}
+[data-testid="stToolbar"] {
+  justify-content:flex-end !important;
+  padding:0.35rem 1.25rem 0.35rem 0 !important;
+  background:transparent !important;
+  border:0;
+  box-shadow:none;
+  pointer-events:auto;
+}
+[data-testid="stAppDeployButton"] button {
+  color:#e4f2ec !important;
+  background:rgba(255,255,255,.12) !important;
+  border:1px solid rgba(255,255,255,.25) !important;
+  border-radius:8px !important;
+  font-weight:600 !important;
+}
+[data-testid="stAppDeployButton"] button:hover {
+  background:rgba(255,255,255,.22) !important;
+  color:white !important;
+}
+[data-testid="stMainMenu"] button,
+[data-testid="stMainMenu"] button svg {
+  color:white !important;
+  fill:white !important;
+}
+[data-testid="stMain"] {padding-bottom:1rem !important}
+
+.swat-job-status {
+  display:flex;align-items:center;gap:.85rem;padding:.8rem 1rem;
+  border:1px solid #b9ded5;border-radius:12px;background:#edf8f5;color:#16473f;
+}
+.swat-job-spinner {
+  flex:none;width:1.15rem;height:1.15rem;box-sizing:border-box;
+  border:2px solid #b9ded5;border-top-color:#167061;border-radius:50%;
+  animation:swat-job-spin .85s linear infinite;
+}
+@keyframes swat-job-spin {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce) {.swat-job-spinner {animation:none}}
+
+.swat-outlet-popup .leaflet-popup-content-wrapper {
+  border-radius:16px;box-shadow:0 12px 32px #123b3b38;
+}
+.swat-outlet-popup .leaflet-popup-content {margin:16px 18px;font:14px/1.45 system-ui,sans-serif}
+.swat-outlet-picker {color:#143d3d}
+.swat-outlet-picker strong {font-size:16px}
+.swat-outlet-picker p {
+  margin:8px 0 12px;padding:6px 9px;border-radius:8px;background:#edf5f3;
+  color:#325e58;font-variant-numeric:tabular-nums;
+}
+.swat-outlet-picker button {
+  width:100%;padding:8px 12px;border:0;border-radius:9px;background:#176558;
+  color:white;font:600 14px/1.4 system-ui,sans-serif;cursor:pointer;
+}
+.swat-outlet-picker button:hover {background:#104c43}
+.swat-outlet-picker button:focus-visible {outline:2px solid #176558;outline-offset:3px}

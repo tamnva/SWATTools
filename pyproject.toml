@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "SWATTools"
+version = "0.1.0"
+description = "Headless watershed delineation and SWAT input preparation"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "numpy>=2.2",
+  "pandas>=3.0",
+  "rasterio>=1.4.4",
+  "pyproj>=3.8.0",
+  "pysheds>=0.5",
+  "fiona>=1.10.1",
+  "shapely>=2.2",
+  "matplotlib>=3.10",
+  "streamlit>=1.50",
+  "folium>=0.20",
+  "streamlit-folium>=0.25",
+  "netCDF4>=1.7.4",
+]
+
+[project.scripts]
+swat-run = "SWATTools.run_model.config:main"
+swat-setup = "SWATTools.model_setup.main:main"
+swat-delineate = "SWATTools.model_setup.delineate:main"
+swat-inventory = "SWATTools.model_setup.swat_prepare:cli"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["SWATTools*"]
+
+[tool.setuptools.package-data]
+SWATTools = [
+  "gui/*.css",
+  "data/*.json",
+  "data/*.csv",
+  "data/*.exe",
+  "data/*.md",
+  "data/*.ps1",
+  "model_code/*.f90",
+  "data/*.sqlite",
+  "data/metero_data/*.txt",
+  "data/metero_data/*.nc",
+  "data/dem_landuse_soil/*.csv",
+  "data/dem_landuse_soil/*.tif",
+]

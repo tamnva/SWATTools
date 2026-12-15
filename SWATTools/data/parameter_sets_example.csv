@@ -1,0 +1,3 @@
+GW_DELAY.gw,CN2.mgt,SOL_K.sol,ALPHA_BF.gw,ESCO.hru,SURLAG.hru,CH_K2.rte,SURLAG.bsn
+100,-0.1,0.1,0.1,0.8,2,0.2,4
+200,0.1,-0.1,0.2,0.9,4,0.3,5

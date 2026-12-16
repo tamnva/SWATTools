@@ -118,9 +118,9 @@ contains
     real(real64) :: aaa, vc
 
     integer(int64) :: jrch, nn, ii
-    real(real64) :: xkm, det, yy, c1, c2, c3, c4, wtrin, p, vol, c, rh
+    real(real64) :: xkm, det, yy, c1, c2, c3, wtrin, p, vol, c, rh
     real(real64) :: topw, msk1, msk2, detmax, detmin, qinday, qoutday
-    real(real64) :: volrt, maxrt, adddep, addp, addarea
+    real(real64) :: volrt, maxrt, bankfull_perimeter, adddep, addp, addarea
     real(real64) :: rttlc1, rttlc2, rtevp1, rtevp2, sum_rttlc, sum_rtevp
 
     jrch = topology_data%inum1
@@ -163,6 +163,16 @@ contains
     ! Inflow during a sub time interval
     wtrin = wtrin / nn
 
+    ! Bankfull geometry and routing coefficients are fixed for this reach-day.
+    c = hydrology_data%chside(jrch)
+    bankfull_perimeter = hydrology_data%phi(6, jrch) + 2. * hydrology_data%ch_d(jrch) * sqrt(1. + c * c)
+    rh = hydrology_data%phi(1, jrch) / bankfull_perimeter
+    maxrt = qman(hydrology_data%phi(1, jrch), rh, hydrology_data%ch_n(2, jrch), hydrology_data%ch_s(2, jrch))
+    yy = detmax + det
+    c1 = (det - detmin) / yy
+    c2 = (det + detmin) / yy
+    c3 = (detmax - det) / yy
+
     ! Iterate for the day
     do ii=1, nn
 
@@ -172,13 +182,6 @@ contains
 
       ! Find average flowrate in a sub time interval
       volrt = vol / (86400. / nn)
-
-      ! Find maximum flow capacity of the channel at bank full
-      c = 0.
-      c = hydrology_data%chside(jrch)
-      p = hydrology_data%phi(6, jrch) + 2. * hydrology_data%ch_d(jrch) * sqrt(1. + c * c)
-      rh = hydrology_data%phi(1, jrch) / p
-      maxrt = qman(hydrology_data%phi(1, jrch), rh, hydrology_data%ch_n(2, jrch), hydrology_data%ch_s(2, jrch))
 
       water_flux_data%sdti = 0.
       hydrology_data%rchdep = 0.
@@ -191,8 +194,7 @@ contains
       if (volrt > maxrt) then
         hydrology_data%rcharea = hydrology_data%phi(1, jrch)
         hydrology_data%rchdep = hydrology_data%ch_d(jrch)
-        p = hydrology_data%phi(6, jrch) + 2. * hydrology_data%ch_d(jrch) * sqrt(1. + c * c)
-        rh = hydrology_data%phi(1, jrch) / p
+        p = bankfull_perimeter
         water_flux_data%sdti = maxrt
         adddep = 0
         ! Find the crossectional area and depth for volrt
@@ -237,17 +239,6 @@ contains
         vc = water_flux_data%sdti / hydrology_data%rcharea
         hydrology_data%vel_chan(jrch) = vc
         hydrology_data%rttime = sediment_data%ch_l2(jrch) * 1000. / (3600. * vc)
-
-        ! Compute coefficients
-        yy = 0.
-        c1 = 0.
-        c2 = 0.
-        c3 = 0.
-        c4 = 0.
-        yy = 2. * xkm * (1. - watershed_data%msk_x) + det
-        c1 = (det - 2. * xkm * watershed_data%msk_x) / yy
-        c2 = (det + 2. * xkm * watershed_data%msk_x) / yy
-        c3 = (2. * xkm * (1. - watershed_data%msk_x) - det) / yy
 
         ! Compute water leaving reach on day
         if (indices_data%curyr == 1 .and. indices_data%i == control_data%id1) then

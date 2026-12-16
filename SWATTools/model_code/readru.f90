@@ -78,6 +78,9 @@ contains
     hydrology_data%ru_k(indices_data%isub, hydrology_data%iru) = sumk
     hydrology_data%ru_ovsl(indices_data%isub, hydrology_data%iru) = ovsl
     hydrology_data%ru_ovs(indices_data%isub, hydrology_data%iru) = ovs
+    ! FIXME: The original SWAT2012 reader commented out the read of tck, leaving
+    ! this sediment transport coefficient undefined. Confirm the .ru input layout
+    ! and intended default before restoring the read.
     hydrology_data%ru_ktc(indices_data%isub, hydrology_data%iru) = tck
 
     5000 format (a)

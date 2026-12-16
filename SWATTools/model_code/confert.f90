@@ -179,6 +179,8 @@ contains
           carbon_data%sol_lmc(l, j) = carbon_data%sol_lmc(l, j) + xxx
           yy = x1 * x10
           carbon_data%sol_lm(l, j) = carbon_data%sol_lm(l, j) + yy
+          ! FIXME: The original SWAT2012 code uses ifrt here without assigning it.
+          ! The configured fertilizer ID is already stored in it.
           zz = x1 *nitrogen_data%forgn(ifrt) * x10
           carbon_data%sol_lmn(l, j) = carbon_data%sol_lmn(l, j) + zz
           carbon_data%sol_lsn(l, j) = carbon_data%sol_lsn(l, j) + x1 &

@@ -15,8 +15,9 @@ import streamlit as st
 
 from SWATTools.run_model.get_hru_info import get_hru_info
 from SWATTools.run_model.observed_file_names import observed_file_names
+from SWATTools.run_model.objectives import calculate_performance_table
 from SWATTools.run_model.rswat_compat import prepare_observed_data
-from SWATTools.run_model.manual_run import manual_performance_table, manual_plot_data, run_manual_swat
+from SWATTools.run_model.manual_run import manual_plot_data, run_manual_swat
 from SWATTools.gui.app_support import background_job_running, session_zip, start_background_job
 from SWATTools.gui.workflow import choose_path, is_hosted_streamlit
 from SWATTools.compile_model.executable import packaged_executable
@@ -148,6 +149,26 @@ def _load_observed_uploads() -> None:
         }
     except (OSError, ValueError, KeyError, UnicodeError) as error:
         st.session_state["calibration_observed_error"] = str(error)
+
+
+def _performance_table_for_result(
+    result: dict, observed: dict | None,
+) -> pd.DataFrame | None:
+    """Score all uploaded observed files against the completed ensemble run."""
+    if not observed or not observed["outputs"].equals(result["outputs"]):
+        return None
+
+    with TemporaryDirectory(prefix="swat_gui_observed_") as folder:
+        observed_paths = []
+        for stem, frame in observed["data"].items():
+            filename = Path(stem).name
+            if Path(filename).suffix.lower() != ".csv":
+                filename = f"{filename}.csv"
+            path = Path(folder) / filename
+            # The shared scorer expects the same obs_var_N.csv files used by manual checks.
+            frame.to_csv(path, index=False)
+            observed_paths.append(path)
+        return calculate_performance_table(observed_paths, result["manifest"])
 
 
 def _save_output_edits(widget_key: str) -> None:
@@ -467,11 +488,13 @@ def render_calibration_content() -> None:
                                 f"{observed_dates.max():%Y-%m-%d}. Both are plotted, "
                                 "but they cannot be compared until the dates overlap."
                             )
-                    performance = manual_performance_table(result, variable, observed)
+                    performance = _performance_table_for_result(result, observed)
                     if performance is not None:
                         st.markdown("##### Performance indices")
                         st.dataframe(performance, hide_index=True, width="stretch")
-                        st.caption("Metrics use only numeric observations paired with simulated values on the same date; undefined scores are NaN.")
+                        if performance["error"].astype(bool).any():
+                            st.warning("Some performance rows contain missing values or could not be scored; see the Error column.")
+                        st.caption("Metrics are calculated for each variable, simulation, and calibration/validation period using matching dates.")
                     st.caption("Showing the last completed run; slider edits apply to the next run.")
                 else:
                     st.info("Select parameter values and press Run SWAT to plot results.")

@@ -17,11 +17,12 @@ from .rswat_compat import (get_info_hru_header, get_param_range, get_rch_number,
                            calibration_objectives, missing_swat_run_inputs,
                            prepare_observed_data, extract_example_data,
                            sampling_approach_defaults, build_parameter_update_plan)
-from .objectives import calculate_objective, kge, mae, nse, pbias, r_squared, rmse
+from .objectives import calculate_objective, calculate_performance_table, kge, mae, nse, pbias, r_squared, rmse
 from .output_series import read_swat_output_series
 from .parameter_sampling import ParameterRange, apply_parameter_set, latin_hypercube_sample
 from .updated_file_content import updated_file_content, apply_parameter_set as apply_updated_file_content
 from .swat_sequential import run_swat_sequential
+from .behavioral import select_behavioral_simulations, plot_behavioral_simulations, add_observed_data
 
 def run_model_from_config(config_file=None):
     """Run the model_run section of config.json and return the run manifest."""
@@ -30,12 +31,14 @@ def run_model_from_config(config_file=None):
 
 
 __all__ = [
+    "select_behavioral_simulations", "plot_behavioral_simulations", "add_observed_data",
     "run_model_from_config",
     "run_swat_sequential",
     "updated_file_content", "apply_updated_file_content",
     "ParameterRange",
     "apply_parameter_set",
     "calculate_objective",
+    "calculate_performance_table",
     "get_hru_info",
     "get_info_hru_header",
     "get_param_range",

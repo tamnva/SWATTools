@@ -1,4 +1,16 @@
 .stApp {background:var(--background-color)}
+/* Layered charts with a date navigator can add axes outside their requested
+   width. Fit the entire rendered canvas, not just its plotting area, and
+   retain a small right gutter matching the surrounding results column. */
+.st-key-calibration_manual_plot_frame {
+  box-sizing:border-box;min-width:0;max-width:100%;padding-right:12px;
+}
+.st-key-calibration_manual_plot_frame .vega-embed {
+  width:100%;max-width:100%;min-width:0;
+}
+.st-key-calibration_manual_plot_frame :is(canvas.marks,svg.marks) {
+  max-width:100%;height:auto !important;
+}
 .agentic-figure {margin:1.5rem 0;padding:clamp(1rem,3vw,2rem);border:1px solid #829c9860;
   border-radius:20px;background:var(--secondary-background-color);color:var(--text-color)}
 .agentic-heading h3 {font-size:1.5rem;padding:.5rem 0}

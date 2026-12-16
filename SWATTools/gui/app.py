@@ -49,18 +49,20 @@ def main() -> None:
         if selection_state:
             st.session_state[selection_state[0]] = True
     requested_stage = st.query_params.get("stage")
-    # Keep links from the previous three-stage navigation working after the
-    # workflow was expanded with scenario simulation.
+    # Redirect retired stage links to setup instead of displaying a removed page.
     if requested_stage in {"validation", "visualization"}:
-        requested_stage = "visualization"
+        requested_stage = "model"
     st.session_state.setdefault(
         "about_panel_open", requested_stage not in
-        {"model", "calibration", "scenario", "visualization"},
+        {"model", "calibration", "scenario"},
     )
     st.session_state.setdefault(
         "active_stage", requested_stage if requested_stage in
-        {"model", "calibration", "scenario", "visualization"} else "model",
+        {"model", "calibration", "scenario"} else "model",
     )
+    # Existing browser sessions may still hold the retired stage across a rerun.
+    if st.session_state["active_stage"] in {"validation", "visualization"}:
+        st.session_state["active_stage"] = "model"
     active_stage = st.session_state["active_stage"]
     step_notice = get_step_notice()
     css = Path(__file__).with_name("styles.css").read_text(encoding="utf-8")
@@ -68,12 +70,11 @@ def main() -> None:
     with st.container(key="stage_header"):
         st.markdown('<header class="terrain-header"><h1>Soil and Water Assessment Tools - DE</h1></header>',
                     unsafe_allow_html=True)
-        model, arrow_one, calibration, arrow_two, scenario, arrow_three, visualization, about = st.columns(
-            8, gap="small", vertical_alignment="center",
+        model, arrow_one, calibration, arrow_two, scenario, about = st.columns(
+            6, gap="small", vertical_alignment="center",
         )
         arrow_one.markdown("&#8594;", unsafe_allow_html=True)
         arrow_two.markdown("&#8594;", unsafe_allow_html=True)
-        arrow_three.markdown("&#8594;", unsafe_allow_html=True)
         model_help = "\n".join((
             "1. Select study area",
             "2. Create All rivers",
@@ -85,7 +86,6 @@ def main() -> None:
             (model, "model", "1. Model setup", model_help),
             (calibration, "calibration", "2. Calibration", "\n".join(CALIBRATION_STEPS)),
             (scenario, "scenario", "3. Scenario simulation", "1. Scenario simulation availability"),
-            (visualization, "visualization", "4. Visualization", "1. Visualization availability"),
         ):
             column.button(label, key=f"navigate_{stage}",
                           help=help_text,
@@ -165,7 +165,6 @@ def main() -> None:
         "model": "Model setup workflow",
         "calibration": "Calibration workflow",
         "scenario": "Scenario simulation workflow",
-        "visualization": "Visualization workflow",
     }[st.session_state["active_stage"]]
     if st.session_state.get("about_panel_open"):
         # Preserve settings owned by widgets while the About view hides them.
@@ -196,9 +195,6 @@ def main() -> None:
             elif st.session_state["active_stage"] == "scenario":
                 st.expander("1. Scenario simulation availability", expanded=True).info(
                     "Under construction: scenario simulation tools are not available yet.")
-            else:
-                st.expander("1. Visualization availability", expanded=True).info(
-                    "Under construction: visualization tools are not available yet.")
         with right:
             if st.session_state["active_stage"] == "calibration":
                 render_calibration_content()

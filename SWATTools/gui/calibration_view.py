@@ -705,7 +705,10 @@ def render_calibration_content() -> None:
                     # Preserve every daily point, even when both traces exceed the default row limit.
                     with alt.data_transformers.enable("default", max_rows=None):
                         plot = _manual_calibration_chart(chart, result["series"][variable]["label"])
-                        st.altair_chart(plot, width="stretch", key="calibration_manual_chart")
+                        # Scope responsive canvas sizing to this plot so its axes
+                        # cannot extend beyond the controls in the results column.
+                        with st.container(key="calibration_manual_plot_frame"):
+                            st.altair_chart(plot, width="stretch", key="calibration_manual_chart")
                     st.caption("Hover for values. Drag across the lower chart to zoom; double-click it to reset.")
                     if "Observed" not in chart["series"].values:
                         if observed and observed["outputs"].equals(result["outputs"]):

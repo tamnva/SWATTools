@@ -73,7 +73,7 @@ def render_about() -> None:
             "to prepare the basin, create HRUs and write SWAT inputs.\n"
             "2. **Review the right panel** for maps, tables and results.\n"
             "3. **Open 2. Calibration** to configure inputs and run SWAT with manual parameter values.\n\n"
-            "**Still in development:** scenario simulation and the dedicated visualization stage. "
+            "**Still in development:** scenario simulation. "
             "The repository's AI agents and agentic workflows "
             "are also still in development. Reservoir and crop-management setup are not yet included. "
             "Bundled setup data currently cover Germany."

@@ -87,14 +87,39 @@ def save_gui_config(
     # Keep both sections in the GUI snapshot; moved paths stay absolute.
     document["model_setup"] = rebase_setup_paths(config, template.parent)
     run = document.setdefault("model_run", {})
+    legacy_parameter_file = run.pop("parameter_sets", None)
+    if "input_parameters" not in run:
+        if isinstance(legacy_parameter_file, str) and legacy_parameter_file.strip():
+            run["input_parameters"] = {
+                "from_input_file": {"parameter_file": legacy_parameter_file}
+            }
+        else:
+            run["input_parameters"] = {
+                "random_LHS": {
+                    "n_parameter_sets": run.pop("n_parameter_sets", 1),
+                    "seed": run.pop("seed", 42),
+                }
+            }
+    else:
+        run.pop("n_parameter_sets", None)
+        run.pop("seed", None)
     for key in ("model_dir", "swat_executable", "output_dir", "parameter_selection",
-                "parameter_metadata", "parameter_sets", "output_extraction"):
+                "parameter_metadata", "output_extraction"):
         if isinstance(run.get(key), str):
             run[key] = str((template.parent / run[key]).resolve())
+    input_parameters = run.get("input_parameters")
+    from_input_file = (input_parameters.get("from_input_file")
+                       if isinstance(input_parameters, dict) else None)
+    if isinstance(from_input_file, dict) and isinstance(from_input_file.get("parameter_file"), str):
+        from_input_file["parameter_file"] = str(
+            (template.parent / from_input_file["parameter_file"]).resolve()
+        )
     run.update(model_dir=str((output_root / "TxtInOut").resolve()),
                parameter_metadata=str(Path(session_state.get("calibration_parameter_file")
                                            or DATA / "swatParam.csv").resolve()))
     run.pop("swat_executable", None)
+    run.pop("evaluation_start", None)
+    run.pop("evaluation_end", None)
     for setting, key, filename in (
         ("calibration_ranges", "parameter_selection", "parameter_selection.csv"),
         ("calibration_outputs", "output_extraction", "output_extraction.csv"),

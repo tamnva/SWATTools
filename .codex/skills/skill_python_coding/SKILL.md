@@ -12,6 +12,7 @@ Use this skill when changing existing Python code, adding Python functionality, 
 - The package targets Python 3.12 or newer as declared in `pyproject.toml`.
 - Use `from __future__ import annotations` in new modules, standard-library imports first, third-party imports second, and local `SWATTools` imports last.
 - Prefer `pathlib.Path`, explicit type annotations, small focused functions, and docstrings for public functions. Follow the surrounding formatting and naming instead of introducing a new style or broad refactor.
+- When adding or changing non-obvious logic, include a concise comment explaining why the behavior is required; do not add comments that merely restate the code.
 - Reuse existing configuration and service boundaries: `SWATTools.config`, `model_setup`, `run_model`, `compile_model`, and the helpers already present in `SWATTools.gui`.
 - Keep setup, execution, extraction, calibration and evaluation logic out of Streamlit widgets when a reusable package function can own it. Avoid duplicating calculations in the UI.
 
@@ -23,6 +24,21 @@ Use this skill when changing existing Python code, adding Python functionality, 
 4. Handle invalid paths, missing data, malformed configuration and partial work explicitly at the boundary that owns the failure.
 5. Verify the normal entry point with focused tests or a small deterministic smoke check. For import or syntax checks, use the configured project interpreter. Do not run a full SWAT simulation unless requested or required by the change.
 6. Report files changed, verification performed, and any unavailable checks.
+
+## Documentation scope
+
+Do not modify `README.md` during ordinary code or configuration changes unless
+the user explicitly requests a README or documentation update.
+
+## Manual and line-by-line test scripts
+
+When preparing a test file for direct or line-by-line execution, anchor paths
+to an explicit folder path for the test file (for example, a `TEST_FOLDER`
+constant supplied by the user). Do not derive the repository root with
+`Path(__file__).resolve().parents[1]` for this workflow. Keep the test-folder
+path visible and easy to edit so the script can be run independently from the
+repository working directory. Keep the executable statements at module level
+for this workflow; do not wrap them in a `def main()` entry point.
 
 ## Consistent graphical interface
 

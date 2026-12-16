@@ -117,15 +117,9 @@ def _read_output_extraction(config: dict, resolve_path) -> pd.DataFrame:
     return extraction
 
 
-def _evaluation_period(config: dict, timing: dict) -> tuple[date, date]:
-    """Resolve extraction dates against the model's post-warmup period."""
-    start = (date.fromisoformat(config["evaluation_start"])
-             if config.get("evaluation_start") is not None else timing["start_eval"])
-    end = (date.fromisoformat(config["evaluation_end"])
-           if config.get("evaluation_end") is not None else timing["end_sim"])
-    if not timing["start_eval"] <= start <= end <= timing["end_sim"]:
-        raise ValueError("Evaluation dates must be ordered and within the post-warmup simulation period")
-    return start, end
+def _evaluation_period(timing: dict) -> tuple[date, date]:
+    """Use the complete post-warmup simulation period for extraction."""
+    return timing["start_eval"], timing["end_sim"]
 
 
 def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
@@ -139,10 +133,9 @@ def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
     """
     config_file = Path(config_file).resolve()
     config = _load_run_config(config_file)
-    fields = {"model_dir", "swat_executable", "output_dir", "n_parameter_sets",
-              "n_workers", "seed", "timeout_seconds", "parameter_selection",
-              "parameter_metadata", "parameters", "parameter_sets", "output_extraction",
-              "evaluation_start", "evaluation_end", "save_snapshots", "_comments"}
+    fields = {"model_dir", "swat_executable", "output_dir", "input_parameters",
+              "n_workers", "timeout_seconds", "parameter_selection", "parameter_metadata",
+              "parameters", "output_extraction", "save_snapshots", "_comments"}
     if not isinstance(config, dict) or set(config) - fields:
         raise ValueError(f"Configuration must be an object with keys from {sorted(fields)}")
 
@@ -160,13 +153,33 @@ def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
             raise ValueError(f"{key} must be a positive integer")
         return value
 
-    supplied_sets = path("parameter_sets")
-    count = positive_integer("n_parameter_sets", 1) if supplied_sets is None else 0
+    input_parameters = config.get("input_parameters")
+    if not isinstance(input_parameters, dict) or len(input_parameters) != 1:
+        raise ValueError("input_parameters must select exactly one input method")
+    input_method, input_settings = next(iter(input_parameters.items()))
+    if input_method not in {"random_LHS", "from_input_file"} or not isinstance(input_settings, dict):
+        raise ValueError("input_parameters must contain random_LHS or from_input_file settings")
+    if input_method == "random_LHS":
+        if set(input_settings) != {"n_parameter_sets", "seed"}:
+            raise ValueError("random_LHS requires n_parameter_sets and seed")
+        count = input_settings["n_parameter_sets"]
+        if type(count) is not int or count < 1:
+            raise ValueError("random_LHS.n_parameter_sets must be a positive integer")
+        seed = input_settings["seed"]
+        if seed is not None and (type(seed) is not int or seed < 0):
+            raise ValueError("random_LHS.seed must be a nonnegative integer or null")
+        supplied_sets = None
+    else:
+        if set(input_settings) != {"parameter_file"}:
+            raise ValueError("from_input_file requires parameter_file")
+        raw_parameter_file = input_settings["parameter_file"]
+        if not isinstance(raw_parameter_file, str) or not raw_parameter_file.strip():
+            raise ValueError("from_input_file.parameter_file must be a nonempty path string")
+        supplied_sets = (config_file.parent / raw_parameter_file).resolve()
+        count = 0
+        seed = None
     requested_workers = positive_integer("n_workers", 1)
     timeout = positive_integer("timeout_seconds", 3600)
-    seed = config.get("seed", 42)
-    if seed is not None and (type(seed) is not int or seed < 0):
-        raise ValueError("seed must be a nonnegative integer or null")
     snapshots = config.get("save_snapshots", False)
     if type(snapshots) is not bool:
         raise ValueError("save_snapshots must be true or false")
@@ -193,7 +206,7 @@ def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
     workers = min(requested_workers, count)
     extraction = _read_output_extraction(config, path)
     timing = get_sim_time(source)
-    period = _evaluation_period(config, timing)
+    period = _evaluation_period(timing)
 
     # mkdir is exclusive: concurrent requests cannot overwrite one another.
     work.mkdir(parents=True)

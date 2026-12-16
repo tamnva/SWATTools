@@ -53,32 +53,37 @@
       }
     }
   },
+
   // Model execution: run a prepared model, with or without parameter sets.
   "model_run": {
     // Prepared model folder; independent of the setup destination above.
     "model_dir": "../../tests/TxtInOut",
     // New results folder; null creates a unique ./swat-output folder.
     "output_dir": null,
-    // Number of sampled sets; ignored when a CSV supplies sets.
-    "n_parameter_sets": 2,
+    // PARAMETER-SET MODE: choose exactly one input method below.
+    "input_parameters": {
+      // Random Latin-hypercube sampling: provide the number of sets and seed.
+      "random_LHS": {
+        "n_parameter_sets": 2,
+        // Integer for reproducible samples; null selects a random seed.
+        "seed": 42
+      }
+      // To run parameter sets from a user-provided CSV instead, replace the
+      // block above with:
+      // "from_input_file": {
+      //   "parameter_file": "parameter_sets_example.csv"
+      // }
+    },
     // Maximum parallel SWAT runs; 1 is sequential.
     "n_workers": 2,
-    // Sampling seed; null is random. Ignored for supplied CSV sets.
-    "seed": 42,
     // Maximum runtime in seconds for each simulation.
     "timeout_seconds": 3600,
     // CSV with parameter names, ranges, change methods and unit filters.
     "parameter_selection": "selected_parameter_ranges.csv",
     // Parameter layout CSV; null uses bundled metadata.
     "parameter_metadata": "swatParam.csv",
-    // CSV with parameter-name headers; rows replace sampled sets.
-    "parameter_sets": null,
     // CSV listing output files, columns and unit IDs to extract.
     "output_extraction": "default_outputs.csv",
-    // First extraction date (YYYY-MM-DD); null uses post-warmup start.
-    "evaluation_start": null,
-    // Last extraction date (YYYY-MM-DD); null uses simulation end.
-    "evaluation_end": null,
     // Keep inputs and raw outputs for every set when true.
     "save_snapshots": false
   },

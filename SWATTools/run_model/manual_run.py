@@ -53,8 +53,9 @@ def run_manual_swat(
     config = {
         "model_dir": str(source), "swat_executable": str(Path(executable).expanduser().resolve()),
         "parameter_metadata": str(Path(metadata).expanduser().resolve()),
-        "output_dir": str(work / "results"), "n_parameter_sets": 1, "n_workers": 1,
-        "parameter_selection": "parameter_selection.csv", "parameter_sets": "parameter_sets.csv",
+        "output_dir": str(work / "results"), "n_workers": 1,
+        "input_parameters": {"from_input_file": {"parameter_file": "parameter_sets.csv"}},
+        "parameter_selection": "parameter_selection.csv",
         "output_extraction": "output_extraction.csv",
     }
     document = {"model_run": config, "calibration": {}}

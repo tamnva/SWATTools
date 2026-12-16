@@ -159,7 +159,7 @@ body:not(:has(.stVegaLiteChart)) #vg-tooltip-element {display:none !important}
 [role="tooltip"] p,
 [role="tooltip"] li {color:#173b3b !important}
 /* Match Model setup's expander headers without coupling navigation to expander state. */
-[class*="st-key-calibration_step_header_"] [data-testid="stButton"] > button {
+[class*="st-key-calibration_step_header_"] [data-testid="stButton"] button {
   justify-content:flex-start !important;
   gap:.5rem;
   padding:.75rem 1rem;
@@ -168,11 +168,15 @@ body:not(:has(.stVegaLiteChart)) #vg-tooltip-element {display:none !important}
   font-weight:400;
   text-align:left;
 }
+/* Streamlit centers the icon and label again inside the button's content row. */
+[class*="st-key-calibration_step_header_"] button > :has(> [data-has-shortcut]) {
+  justify-content:flex-start !important;
+}
 [class*="st-key-calibration_step_header_"] [data-testid="stMarkdownContainer"] {
   flex:1;
   text-align:left;
 }
-[class*="st-key-calibration_step_header_"] [data-testid="stButton"] > button:hover {
+[class*="st-key-calibration_step_header_"] [data-testid="stButton"] button:hover {
   background:color-mix(in srgb, currentColor 4%, transparent);
   border-color:var(--border-color);
 }

@@ -156,14 +156,32 @@
 [data-baseweb="tooltip"] li,
 [role="tooltip"] p,
 [role="tooltip"] li {color:#173b3b !important}
-/* Highlight the next workflow step. #009e7 is represented as the valid CSS
-   six-digit color #009e70. */
+/* Match Model setup's expander headers without coupling navigation to expander state. */
+[class*="st-key-calibration_step_header_"] [data-testid="stButton"] > button {
+  justify-content:flex-start !important;
+  gap:.5rem;
+  padding:.75rem 1rem;
+  background:transparent;
+  color:inherit;
+  font-weight:400;
+  text-align:left;
+}
+[class*="st-key-calibration_step_header_"] [data-testid="stMarkdownContainer"] {
+  flex:1;
+  text-align:left;
+}
+[class*="st-key-calibration_step_header_"] [data-testid="stButton"] > button:hover {
+  background:color-mix(in srgb, currentColor 4%, transparent);
+  border-color:var(--border-color);
+}
 [class*="st-key-workflow_stage_"][class*="_active"] [data-testid="stExpander"] summary,
-[class*="st-key-workflow_stage_"][class*="_active"] [data-testid="stExpander"] summary p {
+[class*="st-key-workflow_stage_"][class*="_active"] [data-testid="stExpander"] summary p,
+[class*="st-key-workflow_stage_"][class*="_active"] [class*="st-key-calibration_step_header_"] button {
   background:#009e70 !important;
   color:white !important;
 }
-[class*="st-key-workflow_stage_"][class*="_active"] [data-testid="stExpander"] summary {
+[class*="st-key-workflow_stage_"][class*="_active"] [data-testid="stExpander"] summary,
+[class*="st-key-workflow_stage_"][class*="_active"] [class*="st-key-calibration_step_header_"] button {
   border:1px solid #009e70 !important;
 }
 /* Workflow buttons start as Streamlit primary buttons; completed stages turn blue. */

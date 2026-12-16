@@ -193,8 +193,14 @@ def main() -> None:
             if st.session_state["active_stage"] == "calibration":
                 render_calibration_sidebar(left)
             elif st.session_state["active_stage"] == "scenario":
-                st.expander("1. Scenario simulation availability", expanded=True).info(
-                    "Under construction: scenario simulation tools are not available yet.")
+                with st.container(key="workflow_stage_scenario_0_active"):
+                    with st.expander("1. Scenario simulation availability", expanded=True):
+                        st.info("Scenario simulation tools are not available yet.")
+                        st.button(
+                            "Open Model setup", key="scenario_open_model_setup",
+                            type="primary", width="stretch",
+                            on_click=select_stage, args=("model",),
+                        )
         with right:
             if st.session_state["active_stage"] == "calibration":
                 render_calibration_content()

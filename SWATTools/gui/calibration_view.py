@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 import json
-from inspect import signature
 from typing import Any
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -90,7 +89,8 @@ def _render_path_selector(
         f"Select {label}",
         key=f"select_{setting}",
         help=current_path or f"Choose {label.lower()}",
-        type="primary" if st.session_state.get(selected_key) else "secondary",
+        type="primary",
+        width="stretch",
     ):
         selected = choose_path(
             directory=directory,
@@ -125,6 +125,7 @@ def _output_table() -> pd.DataFrame:
 
 def _load_observed_uploads() -> None:
     """Preview selected CSVs and retain a calibration-ready set when complete."""
+    st.session_state.pop("_calibration_manual_performance", None)
     st.session_state.pop("calibration_observed_data", None)
     st.session_state.pop("calibration_observed_preview", None)
     st.session_state.pop("calibration_observed_error", None)
@@ -161,6 +162,11 @@ def _performance_table_for_result(
     if not observed or not observed["outputs"].equals(result["outputs"]):
         return None
 
+    # Completed results and uploaded observations are replaced, not edited in place.
+    cached = st.session_state.get("_calibration_manual_performance")
+    if cached is not None and cached[0] is result and cached[1] is observed:
+        return cached[2]
+
     with TemporaryDirectory(prefix="swat_gui_observed_") as folder:
         observed_paths = []
         for stem, frame in observed["data"].items():
@@ -171,7 +177,10 @@ def _performance_table_for_result(
             # The shared scorer expects the same obs_var_N.csv files used by manual checks.
             frame.to_csv(path, index=False)
             observed_paths.append(path)
-        return calculate_performance_table(observed_paths, result["manifest"])
+        performance = calculate_performance_table(observed_paths, result["manifest"])
+    if performance is not None:
+        st.session_state["_calibration_manual_performance"] = (result, observed, performance)
+    return performance
 
 
 def _behavioral_chart(band: pd.DataFrame, observed: pd.DataFrame | None, title: str):
@@ -545,7 +554,9 @@ def _render_parameter_controls(container: Any) -> None:
             "Search SWAT parameter database", available, index=None,
             placeholder="Type a parameter name", key="calibration_add_parameter",
         )
-        if container.button("Add", disabled=selected is None, key="calibration_add"):
+        if container.button(
+            "Add", type="primary", width="stretch", disabled=selected is None, key="calibration_add",
+        ):
             source = database.loc[database["parameter"] == selected].iloc[0]
             lower, upper = float(source["absolute_min"]), float(source["absolute_max"])
             if pd.isna(lower) or pd.isna(upper) or lower > upper:
@@ -571,34 +582,23 @@ def _save_default_data_setting() -> None:
             st.session_state[f"{setting}_selected"] = False
 
 def _select_calibration_section(index: int) -> None:
-    opened = st.session_state[f"calibration_section_{index}"]
-    st.session_state["calibration_active_section"] = index if opened else None
-    for other in range(len(CALIBRATION_STEPS)):
-        if other != index:
-            st.session_state[f"calibration_section_{other}"] = False
-
-
-def _toggle_calibration_section(index: int) -> None:
-    active = st.session_state.get("calibration_active_section", 0)
-    st.session_state["calibration_active_section"] = None if active == index else index
+    st.session_state["calibration_active_section"] = index
 
 
 def _calibration_section(container: Any, index: int) -> Any:
     active = st.session_state.setdefault("calibration_active_section", 0)
-    if "on_change" in signature(st.expander).parameters:
-        key = f"calibration_section_{index}"
-        st.session_state[key] = active == index
-        return container.expander(
-            CALIBRATION_STEPS[index], key=key,
-            on_change=_select_calibration_section, args=(index,),
-        )
-    # Older Streamlit releases do not report expander clicks to Python.
-    container.button(
-        ("▾ " if active == index else "▸ ") + CALIBRATION_STEPS[index],
+    is_active = active == index
+    status = "active" if is_active else "inactive"
+    section = container.container(key=f"workflow_stage_calibration_{index}_{status}")
+    # One click updates both panels without a separate browser expander state.
+    header = section.container(key=f"calibration_step_header_{index}")
+    header.button(
+        CALIBRATION_STEPS[index],
+        icon=":material/expand_more:" if is_active else ":material/chevron_right:",
         key=f"calibration_section_button_{index}", width="stretch",
-        on_click=_toggle_calibration_section, args=(index,),
+        on_click=_select_calibration_section, args=(index,),
     )
-    return container.container()
+    return section
 
 
 def render_calibration_content() -> None:
@@ -684,6 +684,7 @@ def render_calibration_content() -> None:
                             st.session_state["calibration_manual_model_dir"] = str(
                                 run_folder / "results" / "TxtInOut_1")
                             st.session_state.pop("calibration_manual_result", None)
+                            st.session_state.pop("_calibration_manual_performance", None)
                             st.session_state.pop("calibration_plot_variable", None)
                             st.rerun()
                     except (OSError, ValueError, KeyError) as error:
@@ -745,6 +746,9 @@ def render_calibration_content() -> None:
 
 def render_calibration_sidebar(container: Any) -> None:
     """Render Calibration inputs and the TxtInOut readiness message."""
+    # Older sessions could leave all steps closed.
+    if st.session_state.get("calibration_active_section") is None:
+        st.session_state["calibration_active_section"] = 0
     st.session_state["_calibration_use_default_data_widget"] = st.session_state[
         "calibration_use_default_data"
     ]
@@ -782,7 +786,9 @@ def render_calibration_sidebar(container: Any) -> None:
     observed = _calibration_section(container, 3)
     if active == 3:
         observed.caption("Upload CSV files with date, value, and calibration_or_validation columns; extra columns are ignored.")
-        if observed.button("Show accepted file names", key="calibration_show_names"):
+        if observed.button(
+            "Show accepted file names", key="calibration_show_names", type="primary", width="stretch",
+        ):
             st.session_state["calibration_show_accepted_names"] = True
         observed.file_uploader(
             "Select observed files", type=["csv"], accept_multiple_files=True,
@@ -804,16 +810,28 @@ def render_calibration_sidebar(container: Any) -> None:
         else:
             run_swat.caption("Choose parameter sets and run the ensemble in the right panel.")
     if is_hosted_streamlit():
-        try:
-            container.download_button(
-                "Download calibration session (ZIP)",
-                data=calibration_session_zip(st.session_state),
-                file_name="calibration_session.zip",
-                mime="application/zip",
-                type="primary",
-            )
-        except (OSError, ValueError, TypeError) as error:
-            container.error(f"Could not prepare calibration download: {error}")
+        with container:
+            _render_calibration_export()
+
+
+@st.fragment
+def _render_calibration_export() -> None:
+    # Archive creation can be expensive; only read and compress runs on request.
+    if not st.button(
+        "Prepare calibration session ZIP", key="prepare_calibration_zip",
+        type="primary", width="stretch",
+    ):
+        return
+    try:
+        data = calibration_session_zip(st.session_state)
+    except (OSError, ValueError, TypeError) as error:
+        st.error(f"Could not prepare calibration download: {error}")
+        return
+    st.download_button(
+        "Download calibration session (ZIP)", data=data,
+        file_name="calibration_session.zip", mime="application/zip",
+        on_click="ignore", type="primary", width="stretch",
+    )
 
 
 def calibration_session_zip(state: Any) -> bytes:

@@ -1,4 +1,6 @@
 .stApp {background:var(--background-color)}
+/* Vega mounts its tooltip outside the chart, where it can outlive navigation. */
+body:not(:has(.stVegaLiteChart)) #vg-tooltip-element {display:none !important}
 /* Layered charts with a date navigator can add axes outside their requested
    width. Fit the entire rendered canvas, not just its plotting area, and
    retain a small right gutter matching the surrounding results column. */

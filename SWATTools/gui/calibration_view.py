@@ -15,9 +15,12 @@ import streamlit as st
 
 from SWATTools.run_model.get_hru_info import get_hru_info
 from SWATTools.run_model.observed_file_names import observed_file_names
-from SWATTools.run_model.objectives import calculate_performance_table
+from SWATTools.run_model.behavioral import (
+    behavioral_uncertainty_table, read_behavioral_observations, select_behavioral_simulations,
+)
+from SWATTools.run_model.objectives import OBJECTIVE_FUNCTIONS, calculate_performance_table
 from SWATTools.run_model.rswat_compat import prepare_observed_data
-from SWATTools.run_model.manual_run import manual_plot_data, run_manual_swat
+from SWATTools.run_model.manual_run import manual_plot_data, run_automatic_swat, run_manual_swat
 from SWATTools.gui.app_support import background_job_running, session_zip, start_background_job
 from SWATTools.gui.workflow import choose_path, is_hosted_streamlit
 from SWATTools.compile_model.executable import packaged_executable
@@ -169,6 +172,246 @@ def _performance_table_for_result(
             frame.to_csv(path, index=False)
             observed_paths.append(path)
         return calculate_performance_table(observed_paths, result["manifest"])
+
+
+def _behavioral_chart(band: pd.DataFrame, observed: pd.DataFrame | None, title: str):
+    """Build the linked detail and date navigator from the shared percentile data."""
+    data = band[["date", "lower_2_5", "median", "upper_97_5", "best_value"]].copy()
+    data["observed"] = float("nan")
+    if observed is not None:
+        data = data.drop(columns="observed").merge(
+            observed[["date", "value"]].rename(columns={"value": "observed"}),
+            on="date", how="outer", validate="one_to_one",
+        )
+    data = data.sort_values("date")
+    best_label = f"Best run · {band.best_simulation.iloc[0]}"
+    band_label = "95% ensemble band"
+    fields = ["observed", "best_value", "median"]
+    labels = ["Observed", best_label, "Ensemble median"]
+    colors = alt.Scale(domain=[*labels, band_label],
+                       range=["#c45124", "#245995", "#147d73", "#57b8ac"])
+    legend = alt.Legend(orient="top", title=None, columns=2)
+    date_range = alt.selection_interval(name="date_range", encodings=["x"], clear="dblclick")
+    hover = alt.selection_point(
+        name="hover_date", fields=["date"], nearest=True, on="pointerover",
+        clear="pointerout", empty=False,
+    )
+    base = alt.Chart(data)
+    date = alt.X("date:T", title=None, scale=alt.Scale(domain=date_range))
+    spread = base.transform_calculate(label=json.dumps(band_label)).mark_area(opacity=0.28, clip=True).encode(
+        x=date, y=alt.Y("lower_2_5:Q", title="Model output"),
+        y2="upper_97_5:Q", color=alt.Color("label:N", scale=colors, legend=legend),
+    )
+    traces = (
+        base.transform_fold(fields, as_=["series", "value"])
+        .transform_calculate(label=f"{labels!r}[indexof({fields!r}, datum.series)]")
+        # Draw actual gaps in the observations instead of connecting across missing values.
+        .mark_line(strokeWidth=1.6, clip=True, invalid="break-paths-show-domains")
+        .encode(
+            x=date, y=alt.Y("value:Q", title="Model output"),
+            color=alt.Color("label:N", scale=colors, legend=legend),
+            strokeDash=alt.condition(alt.datum.series == "median", alt.value([5, 3]), alt.value([1, 0])),
+        )
+    )
+    hover_target = base.mark_point(opacity=0, clip=True).encode(x=date).add_params(hover)
+    cursor = base.mark_rule(color="#8391a1", clip=True).encode(
+        x=date, opacity=alt.condition(hover, alt.value(0.7), alt.value(0)),
+        tooltip=[
+            alt.Tooltip("date:T", title="Date", format="%d %b %Y"),
+            alt.Tooltip("observed:Q", title="Observed", format=",.3f"),
+            alt.Tooltip("best_value:Q", title=best_label, format=",.3f"),
+            alt.Tooltip("median:Q", title="Ensemble median", format=",.3f"),
+            alt.Tooltip("lower_2_5:Q", title="2.5th percentile", format=",.3f"),
+            alt.Tooltip("upper_97_5:Q", title="97.5th percentile", format=",.3f"),
+        ],
+    ).transform_filter(hover)
+    detail = alt.layer(spread, traces, hover_target, cursor).properties(
+        height=340, width="container", title=title,
+    )
+    return _with_date_navigator(detail, base, "upper_97_5", date_range, "#57b8ac")
+
+
+def _with_date_navigator(detail, base, field: str, date_range, color: str):
+    """Keep calibration charts visually consistent and brush only in the overview."""
+    navigator = base.mark_area(color=color, opacity=0.45).encode(
+        x=alt.X("date:T", title=None), y=alt.Y(field, type="quantitative", axis=None),
+    ).properties(height=56, width="container").add_params(date_range)
+    return (
+        alt.vconcat(detail, navigator, spacing=12)
+        .configure_view(stroke=None)
+        .configure_axis(gridColor="#8391a1", gridOpacity=0.16, tickSize=4)
+        .configure_title(anchor="start", fontSize=15, offset=12)
+        .configure_legend(symbolSize=90, labelFontSize=12)
+    )
+
+
+def _manual_calibration_chart(data: pd.DataFrame, title: str):
+    """Show manual simulation and observations with hover and a date navigator."""
+    date_range = alt.selection_interval(name="manual_dates", encodings=["x"], clear="dblclick")
+    hover = alt.selection_point(
+        name="manual_hover", fields=["date", "series"], nearest=True,
+        on="pointerover", clear="pointerout", empty=False,
+    )
+    date = alt.X("date:T", title=None, scale=alt.Scale(domain=date_range))
+    colors = alt.Scale(domain=["Simulated", "Observed"], range=["#245995", "#c45124"])
+    base = alt.Chart(data)
+    lines = base.mark_line(strokeWidth=1.7, clip=True, invalid="break-paths-show-domains").encode(
+        x=date, y=alt.Y("value:Q", title="Model output"),
+        color=alt.Color("series:N", scale=colors, legend=alt.Legend(orient="top", title=None)),
+    )
+    points = base.mark_circle(size=60, clip=True).encode(
+        x=date, y=alt.Y("value:Q", title="Model output"),
+        color=alt.Color("series:N", scale=colors),
+        opacity=alt.condition(hover, alt.value(1), alt.value(0)),
+        tooltip=[
+            alt.Tooltip("series:N", title="Series"),
+            alt.Tooltip("date:T", title="Date", format="%d %b %Y"),
+            alt.Tooltip("value:Q", title="Value", format=",.3f"),
+        ],
+    ).add_params(hover)
+    detail = alt.layer(lines, points).properties(height=340, width="container", title=title)
+    # A single envelope gives the navigator a clean silhouette over both date ranges.
+    overview = base.transform_aggregate(value="max(value)", groupby=["date"])
+    return _with_date_navigator(detail, overview, "value", date_range, "#7094bb")
+
+
+def _render_automatic_results(result: dict) -> None:
+    """Choose a behavioral rule and plot one observed model output at a time."""
+    manifest = result["manifest"]
+    performance = result["performance"]
+    start, end = manifest["evaluation_period"]
+    st.subheader("Behavioral simulations")
+    st.caption(
+        f"Run {Path(manifest['output_dir']).parent.name} · "
+        f"{manifest['n_parameter_sets']} simulations · {start} to {end}"
+    )
+    with st.expander("Performance table"):
+        st.dataframe(performance, hide_index=True, width="stretch")
+        if performance["error"].astype(bool).any():
+            st.caption("See the error column for missing pairs and undefined scores.")
+
+    labels = {}
+    for number, filename, column, unit, _ in result["variables"].itertuples(index=False, name=None):
+        labels[number] = f"{number}. {filename} · column {column}"
+        if pd.notna(unit):
+            labels[number] += f" · location {unit:g}"
+
+    controls = st.columns(3)
+    metric = controls[0].selectbox(
+        "Performance metric", list(OBJECTIVE_FUNCTIONS), format_func=str.upper,
+        key="calibration_behavioral_metric",
+    )
+    periods = [period for period in ("calibration", "validation", "all")
+               if period in performance["period"].values]
+    period = controls[1].selectbox("Scoring period", periods, key="calibration_behavioral_period")
+    minimize = metric in {"rmse", "mae", "pbias"}
+    threshold = controls[2].number_input(
+        "Maximum average" if minimize else "Minimum average",
+        value=10.0 if metric == "pbias" else (1.0 if minimize else 0.25),
+        step=0.05, key=f"calibration_behavioral_threshold_{metric}",
+        help="PBIAS uses absolute values. Average scores for variables with comparable units.",
+    )
+    available = sorted(performance.loc[
+        performance["period"].eq(period) & performance[metric].notna(), "variable_number"
+    ].unique().tolist())
+    if not available:
+        st.warning("No valid scores for this metric and period. Check the performance table.")
+        return
+    requested = st.multiselect(
+        "Variables to average for selection", available, default=available[:1],
+        format_func=labels.__getitem__, key="calibration_behavioral_variables",
+    )
+    if not requested:
+        st.info("Select at least one variable to rank the simulations.")
+        return
+    ranked = select_behavioral_simulations(
+        performance, metric=metric, threshold=threshold, variables=requested, period=period,
+    )
+    accepted = ranked.loc[ranked["behavioral"], "simulation"]
+    st.caption(f"{len(accepted)} of {len(ranked)} simulations meet the threshold.")
+    if accepted.empty:
+        st.info("No simulations meet this threshold. Adjust the metric or threshold to plot results.")
+        return
+    # Offer outputs with scores among accepted runs so “best” is defined for the plotted variable.
+    plot_options = sorted(performance.loc[
+        performance["period"].eq(period) & performance[metric].notna()
+        & performance["simulation"].isin(accepted), "variable_number"
+    ].unique().tolist())
+    variable = st.selectbox("Model output to plot", plot_options, format_func=labels.__getitem__,
+                            key="calibration_behavioral_plot_variable")
+    try:
+        band = behavioral_uncertainty_table(ranked, manifest, variables=[variable],
+                                            performance=performance)
+        observed = read_behavioral_observations(result["observed_paths"], variable)
+        # Long daily runs can exceed Altair's default row limit; keep every timestep.
+        with alt.data_transformers.enable("default", max_rows=None):
+            st.altair_chart(_behavioral_chart(band, observed, labels[variable]), width="stretch",
+                            key="calibration_behavioral_chart")
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        st.error(f"Could not plot behavioral simulations: {error}")
+        return
+    st.caption("Hover for daily values. Drag across the lower chart to zoom; double-click it to reset.")
+    if len(accepted) == 1:
+        st.caption("With one qualifying simulation, both percentile bounds coincide.")
+
+
+def _render_automatic_calibration() -> None:
+    """Collect ensemble settings without re-entering data from steps 1–4."""
+    source = st.selectbox(
+        "Parameter sets", ["Latin hypercube sampling (LHS)", "Upload parameter CSV"],
+        key="calibration_auto_source",
+    )
+    count, seed, parameter_csv = 1, None, None
+    columns = st.columns(3)
+    if source == "Latin hypercube sampling (LHS)":
+        count = columns[0].number_input("Number of parameter sets", min_value=1, value=10,
+                                        key="calibration_auto_count")
+        seed = columns[1].number_input("Random seed", min_value=0, value=42,
+                                       key="calibration_auto_seed")
+    else:
+        uploaded = st.file_uploader(
+            "Parameter sets CSV", type="csv", key="calibration_auto_parameter_upload",
+            help="One row per run. Use the parameter names from step 2 as column headers. "
+                 "An optional simulation_id column can label the runs.",
+        )
+        if uploaded is not None:
+            parameter_csv = uploaded.getvalue()
+    workers = columns[2].number_input("Parallel workers", min_value=1, value=2,
+                                      key="calibration_auto_workers")
+    observed = st.session_state.get("calibration_observed_data")
+    outputs = _output_table()
+    matching = bool(observed and observed["outputs"].equals(outputs))
+    if not matching:
+        st.info("Upload matching observed data in step 4 to score the ensemble.")
+    if st.button(
+        "Run automatic calibration", key="calibration_run_automatic", type="primary",
+        disabled=background_job_running() or not matching
+        or (source == "Upload parameter CSV" and not parameter_csv),
+    ):
+        try:
+            if not matching:
+                return
+            run_folder = (Path(st.session_state["calibration_working_folder"]).expanduser().resolve()
+                          / "automatic_runs" / uuid4().hex[:12])
+            started = start_background_job(
+                "Running and scoring the SWAT ensemble", "calibration_automatic_run",
+                run_automatic_swat,
+                st.session_state["calibration_txtinout_folder"],
+                st.session_state["calibration_swat_executable"],
+                st.session_state["calibration_parameter_file"],
+                st.session_state["calibration_working_folder"],
+                _parameter_table().copy(), outputs.copy(),
+                {stem: frame.copy() for stem, frame in observed["data"].items()},
+                function_kwargs={"run_directory": run_folder, "count": count, "seed": seed,
+                                 "workers": workers, "parameter_csv": parameter_csv},
+            )
+            if started:
+                st.session_state.setdefault("calibration_session_runs", []).append(str(run_folder))
+                st.rerun()
+        except (OSError, ValueError, KeyError) as error:
+            st.error(f"Could not start SWAT: {error}")
+    if result := st.session_state.get("calibration_automatic_result"):
+        _render_automatic_results(result)
 
 
 def _save_output_edits(widget_key: str) -> None:
@@ -410,10 +653,11 @@ def render_calibration_content() -> None:
                 st.warning("Model outputs changed. Reload the observed files for the new selections.")
     elif active == 4:
         st.subheader("Run SWAT")
-        if model_copy := st.session_state.get("calibration_manual_model_dir"):
+        manual = st.session_state.get("calibration_run_mode", "Manual") == "Manual"
+        if manual and (model_copy := st.session_state.get("calibration_manual_model_dir")):
             st.caption("TxtInOut copy for the latest run")
             st.code(str(model_copy), language=None)
-        if st.session_state.get("calibration_run_mode", "Manual") == "Manual":
+        if manual:
             parameter_column, plot_column = st.columns([1, 2], gap="medium")
             with parameter_column:
                 st.markdown("#### Parameter values")
@@ -458,19 +702,11 @@ def render_calibration_content() -> None:
                     if observed and not observed["outputs"].equals(result["outputs"]):
                         st.warning("Observed data use different outputs. Reload them in step 4.")
                     chart = manual_plot_data(result, variable, observed)
-                    plot = alt.Chart(chart).mark_line().encode(
-                        x=alt.X("date:T", title="Date"),
-                        y=alt.Y("value:Q", title="Value"),
-                        color=alt.Color(
-                            "series:N", title="Series",
-                            scale=alt.Scale(
-                                domain=["Simulated", "Observed"],
-                                range=["#0072B2", "#D55E00"],
-                            ),
-                        ),
-                        tooltip=["series:N", "date:T", "value:Q"],
-                    )
-                    st.altair_chart(plot, width="stretch")
+                    # Preserve every daily point, even when both traces exceed the default row limit.
+                    with alt.data_transformers.enable("default", max_rows=None):
+                        plot = _manual_calibration_chart(chart, result["series"][variable]["label"])
+                        st.altair_chart(plot, width="stretch", key="calibration_manual_chart")
+                    st.caption("Hover for values. Drag across the lower chart to zoom; double-click it to reset.")
                     if "Observed" not in chart["series"].values:
                         if observed and observed["outputs"].equals(result["outputs"]):
                             st.caption("No observed file was uploaded for this output variable. Check the accepted file names in step 4.")
@@ -499,7 +735,7 @@ def render_calibration_content() -> None:
                 else:
                     st.info("Select parameter values and press Run SWAT to plot results.")
         else:
-            st.info("Automatic calibration will be added later.")
+            _render_automatic_calibration()
     else:
         st.info("Open a Calibration section in the sidebar to view its content.")
 
@@ -536,7 +772,7 @@ def render_calibration_sidebar(container: Any) -> None:
     readiness = _calibration_section(container, 1)
     if active == 1:
         _render_parameter_controls(readiness)
-        readiness.info("Use step 5 to run SWAT with manually selected parameter values.")
+        readiness.info("Use step 5 to run SWAT manually or sample these ranges in automatic mode.")
     outputs = _calibration_section(container, 2)
     if active == 2:
         outputs.caption("Edit the model outputs table in the right panel.")
@@ -562,6 +798,8 @@ def render_calibration_sidebar(container: Any) -> None:
             run_swat.caption("Automatic calibration is unavailable on the Streamlit server.")
         if st.session_state["calibration_run_mode"] == "Manual":
             run_swat.caption("Set parameter sliders in the right panel, then press Run SWAT.")
+        else:
+            run_swat.caption("Choose parameter sets and run the ensemble in the right panel.")
     if is_hosted_streamlit():
         try:
             container.download_button(

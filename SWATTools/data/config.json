@@ -87,6 +87,19 @@
     // Keep inputs and raw outputs for every set when true.
     "save_snapshots": false
   },
-  // Reserved for automatic calibration; not executed by either CLI yet.
-  "calibration": {}
+  // Analyze an existing run without executing SWAT. Replace these example paths
+  // with your run manifest and matching observed CSVs, relative to this config.
+  "find_behavioral_simulation": {
+    "manifest_file": "../../swat-output/behavioral_example_8f513f5875ad/ensemble/run_manifest.json",
+    "observed_files": ["../../tests/obs_var_3.csv"],
+    // Average equally over these variables when selecting simulations.
+    "variables": [3],
+    // nse, kge, r2: minimum; rmse, mae, absolute pbias: maximum.
+    "metric": "nse",
+    "threshold": 0.25,
+    // Optional: uncomment to limit the time series; otherwise return all observed variables.
+    // "output_variables": [3],
+    // Use "all" for observed files without a calibration_or_validation column.
+    "period": "calibration"
+  }
 }

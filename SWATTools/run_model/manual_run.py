@@ -1,4 +1,4 @@
-"""One GUI-selected parameter set and date-aligned plotting data."""
+"""GUI-driven SWAT runs and date-aligned plotting data."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import pandas as pd
 import numpy as np
 
 from .observed_file_names import observed_file_names
-from .objectives import OBJECTIVE_FUNCTIONS
+from .objectives import OBJECTIVE_FUNCTIONS, calculate_performance_table
 from SWATTools.config import read_config, rebase_setup_paths
 
 
@@ -27,8 +27,6 @@ def run_manual_swat(
     run_directory: str | Path | None = None,
 ) -> dict:
     """Run exactly the supplied slider values, without sampling or source edits."""
-    from SWATTools.run_model.config import run_swat_from_config
-
     names = selection["Parameter"].astype(str).str.strip().tolist()
     sampled = []
     for row, name in zip(selection.itertuples(index=False), names, strict=True):
@@ -40,39 +38,15 @@ def run_manual_swat(
     variables = observed_file_names(outputs)
     if variables.empty:
         raise ValueError("Select at least one model output in step 3")
-    source = Path(model_dir).expanduser().resolve()
     work = (Path(run_directory).expanduser().resolve() if run_directory is not None else
             Path(working_folder).expanduser().resolve() / "manual_runs" / uuid4().hex[:12])
-    if work == source or work.is_relative_to(source):
-        raise ValueError("Working folder must be outside the source TxtInOut model")
-    work.mkdir(parents=True)
-    selection.to_csv(work / "parameter_selection.csv", index=False)
-    outputs.to_csv(work / "output_extraction.csv", index=False)
-    pd.DataFrame([sampled], columns=pd.Index(names)).assign(simulation_id=1).to_csv(
-        work / "parameter_sets.csv", index=False)
-    config = {
-        "model_dir": str(source), "swat_executable": str(Path(executable).expanduser().resolve()),
-        "parameter_metadata": str(Path(metadata).expanduser().resolve()),
-        "output_dir": str(work / "results"), "n_workers": 1,
-        "input_parameters": {"from_input_file": {"parameter_file": "parameter_sets.csv"}},
-        "parameter_selection": "parameter_selection.csv",
-        "output_extraction": "output_extraction.csv",
-    }
-    document = {"model_run": config, "calibration": {}}
-    # A regenerated model may have its own weather years and setup settings.
-    # Prefer the configuration beside the selected model over the parent project.
-    setup_config = source.parent / "config.json"
-    if not setup_config.is_file():
-        setup_config = Path(working_folder).expanduser().resolve() / "config.json"
-    if setup_config.is_file():
-        saved = read_config(setup_config)
-        setup = saved.get("model_setup", saved if "model_run" not in saved else None)
-        if setup is not None:
-            document["model_setup"] = rebase_setup_paths(setup, setup_config.parent)
-        document["calibration"] = saved.get("calibration", {})
-    config_file = work / "config.json"
-    config_file.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
-    manifest = run_swat_from_config(config_file)
+    parameter_csv = pd.DataFrame([sampled], columns=pd.Index(names)).assign(
+        simulation_id=1
+    ).to_csv(index=False).encode("utf-8")
+    manifest = _run_calibration_ensemble(
+        model_dir, executable, metadata, working_folder, selection, outputs, work,
+        parameter_csv=parameter_csv,
+    )
     if len(manifest["output_files"]) != len(variables):
         raise RuntimeError("Extracted series do not match the selected outputs")
     series = []
@@ -86,6 +60,81 @@ def run_manual_swat(
                        "data": pd.read_csv(path, parse_dates=["date"])})
     return {"manifest": manifest, "series": series, "outputs": outputs.copy(),
             "parameter_values": dict(zip(names, sampled, strict=True))}
+
+
+def _run_calibration_ensemble(
+    model_dir, executable, metadata, working_folder, selection, outputs, work: Path,
+    *, parameter_csv: bytes | None, count: int = 1, seed: int | None = None,
+    workers: int = 1,
+) -> dict:
+    """Snapshot GUI inputs and run them through the existing configuration API."""
+    from .config import run_swat_from_config
+
+    source = Path(model_dir).expanduser().resolve()
+    if work == source or work.is_relative_to(source):
+        raise ValueError("Working folder must be outside the source TxtInOut model")
+    work.mkdir(parents=True)
+    selection.to_csv(work / "parameter_selection.csv", index=False)
+    outputs.to_csv(work / "output_extraction.csv", index=False)
+    if parameter_csv is None:
+        input_parameters = {"random_LHS": {"n_parameter_sets": count, "seed": seed}}
+    else:
+        (work / "parameter_sets.csv").write_bytes(parameter_csv)
+        input_parameters = {"from_input_file": {"parameter_file": "parameter_sets.csv"}}
+    config = {
+        "model_dir": str(source), "swat_executable": str(Path(executable).expanduser().resolve()),
+        "parameter_metadata": str(Path(metadata).expanduser().resolve()),
+        "output_dir": str(work / "results"), "n_workers": workers,
+        "input_parameters": input_parameters,
+        "parameter_selection": "parameter_selection.csv",
+        "output_extraction": "output_extraction.csv",
+    }
+    document = {"model_run": config}
+    # A regenerated model may have its own weather years and setup settings.
+    # Prefer the configuration beside the selected model over the parent project.
+    setup_config = source.parent / "config.json"
+    if not setup_config.is_file():
+        setup_config = Path(working_folder).expanduser().resolve() / "config.json"
+    if setup_config.is_file():
+        saved = read_config(setup_config)
+        setup = saved.get("model_setup", saved if "model_run" not in saved else None)
+        if setup is not None:
+            document["model_setup"] = rebase_setup_paths(setup, setup_config.parent)
+    config_file = work / "config.json"
+    config_file.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    return run_swat_from_config(config_file)
+
+
+def run_automatic_swat(
+    model_dir: str | Path, executable: str | Path, metadata: str | Path,
+    working_folder: str | Path, selection: pd.DataFrame, outputs: pd.DataFrame,
+    observations: dict[str, pd.DataFrame],
+    *, run_directory: Path, count: int, seed: int | None, workers: int,
+    parameter_csv: bytes | None,
+) -> dict:
+    """Run and score an ensemble using a snapshot of the calibration inputs."""
+    variables = observed_file_names(outputs)
+    expected = {Path(name).stem for name in variables["Observed file name"]}
+    if not observations or not observations.keys() <= expected:
+        raise ValueError("Load matching observed data in step 4 before running calibration.")
+    manifest = _run_calibration_ensemble(
+        model_dir, executable, metadata, working_folder, selection, outputs, run_directory,
+        parameter_csv=parameter_csv, count=count, seed=seed, workers=workers,
+    )
+    # Keep the scored observations with this run so later uploads cannot change its plot.
+    observed_dir = run_directory / "observed"
+    observed_dir.mkdir()
+    paths = []
+    for stem, frame in observations.items():
+        path = observed_dir / f"{stem}.csv"
+        frame.to_csv(path, index=False)
+        paths.append(path)
+    performance = calculate_performance_table(paths, manifest)
+    if performance is None:
+        raise ValueError(f"SWAT completed but scoring failed. Check the outputs in {run_directory}.")
+    performance.to_csv(run_directory / "performance.csv", index=False)
+    return {"manifest": manifest, "performance": performance, "observed_paths": paths,
+            "variables": variables}
 
 
 def manual_plot_data(result: dict, variable: int, observed: dict | None = None) -> pd.DataFrame:

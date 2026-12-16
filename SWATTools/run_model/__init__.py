@@ -23,6 +23,7 @@ from .parameter_sampling import ParameterRange, apply_parameter_set, latin_hyper
 from .updated_file_content import updated_file_content, apply_parameter_set as apply_updated_file_content
 from .swat_sequential import run_swat_sequential
 from .behavioral import select_behavioral_simulations, plot_behavioral_simulations, add_observed_data
+from .behavioral import find_behavioral_simulations_from_config
 
 def run_model_from_config(config_file=None):
     """Run the model_run section of config.json and return the run manifest."""
@@ -31,6 +32,7 @@ def run_model_from_config(config_file=None):
 
 
 __all__ = [
+    "find_behavioral_simulations_from_config",
     "select_behavioral_simulations", "plot_behavioral_simulations", "add_observed_data",
     "run_model_from_config",
     "run_swat_sequential",

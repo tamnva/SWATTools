@@ -244,6 +244,9 @@ def apply_background_job_result(job: dict[str, Any], result: Any) -> None:
     if kind == "calibration_manual_run":
         st.session_state["calibration_manual_result"] = result
         st.session_state["step_notice"] = "SWAT completed with the selected parameter values."
+    elif kind == "calibration_automatic_run":
+        st.session_state["calibration_automatic_result"] = result
+        st.session_state["step_notice"] = "SWAT ensemble completed and scored."
     elif kind == "extract_dem":
         reset_area()
         st.session_state["drainage_preview"] = None

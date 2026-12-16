@@ -131,7 +131,14 @@ def save_gui_config(
             if key == "parameter_selection":
                 run.pop("parameters", None)
             run[key] = str((output_root / filename).resolve())
-    document.setdefault("calibration", {})
+    behavioral = document.get("find_behavioral_simulation")
+    if isinstance(behavioral, dict):
+        # Preserve references when the GUI copies a template to a new directory.
+        if isinstance(behavioral.get("manifest_file"), str) and behavioral["manifest_file"].strip():
+            behavioral["manifest_file"] = str((template.parent / behavioral["manifest_file"]).resolve())
+        observations = behavioral.get("observed_files")
+        if isinstance(observations, list) and all(isinstance(p, str) and p.strip() for p in observations):
+            behavioral["observed_files"] = [str((template.parent / p).resolve()) for p in observations]
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     return target

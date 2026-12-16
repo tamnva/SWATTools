@@ -134,6 +134,11 @@ def main() -> None:
     st.session_state.setdefault("drainage_preview", None)
     st.session_state.setdefault("drainage_preview_request", None)
     initialize_calibration_defaults(output_root, st.session_state.get("model_folder"))
+    # Keep run settings when the calibration panel is hidden by workflow navigation.
+    for key in ("calibration_run_mode", "calibration_auto_source", "calibration_auto_count",
+                "calibration_auto_seed", "calibration_auto_workers"):
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
     if job_error := st.session_state.pop("background_job_error", None):
         centered_alert(job_error)
     render_background_job()

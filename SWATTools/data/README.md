@@ -8,6 +8,7 @@ This package prepares SWAT hydrological model inputs using:
 - Soil: [SWAT EA soil data](https://swat.tamu.edu/media/116408/ea_soil.zip).
 - Land use: [CORINE Land Cover 2018](https://land.copernicus.eu/en/products/corine-land-cover/clc2018).
 - Weather: [DWD HYRAS](https://opendata.dwd.de/climate_environment/CDC/grids_germany/daily/hyras_de/precipitation/).
+- obs_var_1: CAMELS-DE (Basin_id: DEE10720)
 
 The packaged inputs currently cover **Germany only**, so the default setup is restricted to Germany. A future European extension could use [E-OBS gridded weather data](https://www.ecad.eu/download/ensembles/download.php) alongside suitable Europe-wide terrain, soil, and land-use inputs. E-OBS integration is not implemented.
 

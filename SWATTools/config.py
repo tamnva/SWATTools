@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 
 DEFAULT_CONFIG = Path(__file__).resolve().parent / "data" / "config.json"
-CONFIG_SECTIONS = {"model_setup", "model_run", "calibration"}
+# Recognize the old reserved section so existing setup and run configs still load.
+CONFIG_SECTIONS = {"model_setup", "model_run", "calibration", "find_behavioral_simulation"}
 
 
 def read_config(path: str | Path = DEFAULT_CONFIG) -> dict:

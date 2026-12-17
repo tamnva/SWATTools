@@ -5,7 +5,8 @@
 /SWATTools/model_setup/__pycache__
 /SWATTools/gui/__pycache__
 *.whl
-/tests
+/tests/*
+!/tests/test_named_outputs.py
 /SWATTools/data/swat_build
 /.swat-rerun
 /test_outputs

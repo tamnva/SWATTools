@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from ..config import DEFAULT_CONFIG, read_config_section
-from .objectives import OBJECTIVE_FUNCTIONS, calculate_performance_table
+from .objectives import OBJECTIVE_FUNCTIONS, calculate_performance_table, worker_variable
 
 
 _UNCERTAINTY_COLUMNS = ("date", "variable_number", "lower_2_5", "median",
@@ -146,10 +146,14 @@ def select_behavioral_simulations(
 
 
 def read_behavioral_observations(
-    observed_files: Sequence[str | Path], variable: int,
+    observed_files: Sequence[str | Path], variable: int, manifest: dict | None = None,
 ) -> pd.DataFrame | None:
     """Read the matching observed series, keeping gaps for plotting."""
-    matches = [Path(p) for p in observed_files if Path(p).stem.lower() == f"obs_var_{variable}"]
+    names = (manifest or {}).get("observed_filenames", [])
+    accepted = {f"obs_var_{variable}.csv"}
+    if 1 <= variable <= len(names) and names.count(names[variable - 1]) == 1:
+        accepted.add(names[variable - 1])
+    matches = [Path(p) for p in observed_files if Path(p).name.lower() in accepted]
     if not matches:
         return None
     if len(matches) != 1:
@@ -167,10 +171,10 @@ def read_behavioral_observations(
 
 
 def add_observed_data(
-    ax, observed_files: Sequence[str | Path], variable: int,
+    ax, observed_files: Sequence[str | Path], variable: int, manifest: dict | None = None,
 ) -> pd.DataFrame | None:
     """Add the matching observed series as a distinct line on a plot axis."""
-    frame = read_behavioral_observations(observed_files, variable)
+    frame = read_behavioral_observations(observed_files, variable, manifest)
     if frame is not None:
         ax.plot(frame.date, frame.value, color="#d56a28", linewidth=1.1,
                 alpha=0.85, label="Observed", zorder=4)
@@ -206,7 +210,7 @@ def behavioral_uncertainty_table(
     bands = []
     for variable in requested:
         files = [p for p in manifest["output_files"]
-                 if Path(p).name.endswith(f"_variable_{variable}.csv")]
+                 if worker_variable(p, manifest.get("observed_filenames", [])) == variable]
         if not files:
             raise ValueError(f"No simulation output for variable {variable}")
         frame = pd.concat([pd.read_csv(p) for p in files], ignore_index=True)
@@ -251,8 +255,10 @@ def plot_behavioral_simulations(
     import matplotlib.dates as mdates
     import matplotlib.pyplot as plt
 
+    manifest = (json.loads(Path(manifest_file).read_text(encoding="utf-8"))
+                if isinstance(manifest_file, (str, Path)) else manifest_file)
     band = behavioral_uncertainty_table(
-        selection, manifest_file, variables=variables, performance=performance,
+        selection, manifest, variables=variables, performance=performance,
     )
     metric, period = selection.iloc[0][["metric", "period"]]
     lower_is_better = metric in {"rmse", "mae", "pbias"}
@@ -271,7 +277,7 @@ def plot_behavioral_simulations(
                     linestyle="--", label="Behavioral median")
             ax.plot(values.date, values.best_value, color="#244f83", linewidth=1.2,
                     label=f"Best behavioral simulation · {best}")
-            add_observed_data(ax, observed_files, variable)
+            add_observed_data(ax, observed_files, variable, manifest)
             ax.set_title(f"Variable {variable}  |  {count} behavioral simulations", loc="left", weight="bold")
             ax.set_ylabel((variable_labels or {}).get(variable, "Model output (native units)"))
             ax.grid(axis="y", alpha=0.2)

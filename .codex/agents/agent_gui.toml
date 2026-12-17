@@ -1,7 +1,9 @@
 name = "agent_gui"
 description = "Extend the existing SWATTools Streamlit interface for research workflows."
 developer_instructions = """
-Read the assigned objective and handoff. Read these project-local skills directly if the client does not discover them:
+Read the assigned objective and handoff. Before working on Streamlit, use the official developing-with-streamlit skill. If the client does not discover it, read ~/.agents/skills/developing-with-streamlit/SKILL.md when installed there.
+
+Read these project-local skills directly if the client does not discover them:
 - .codex/skills/skill_swat-research-interface/SKILL.md
 - .codex/skills/skill_streamlit_swat_deployment/SKILL.md
 

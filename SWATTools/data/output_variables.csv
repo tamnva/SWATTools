@@ -1,0 +1,201 @@
+output_file,column_name,description,unit
+output.rch,record,record label,
+output.rch,rch,reach identifier,
+output.rch,gis,gis identifier,
+output.rch,mon,"julian day, month, year or averaging period",
+output.rch,area_km2,area drained by the reach,km2
+output.rch,flow_in_cms,average daily streamflow entering the reach,m3/s
+output.rch,flow_out_cms,average daily streamflow leaving the reach,m3/s
+output.rch,evap_cms,water lost by evaporation from the reach,m3/s
+output.rch,tloss_cms,transmission loss,m3/s
+output.rch,sed_in_tons,sediment inflow,tons
+output.rch,sed_out_tons,sediment outflow,tons
+output.rch,sedconc_mg_l,sediment concentration,mg/L
+output.rch,orgn_in_kg,organic nitrogen inflow,kg
+output.rch,orgn_out_kg,organic nitrogen outflow,kg
+output.rch,orgp_in_kg,organic phosphorus inflow,kg
+output.rch,orgp_out_kg,organic phosphorus outflow,kg
+output.rch,no3_in_kg,nitrate inflow,kg
+output.rch,no3_out_kg,nitrate outflow,kg
+output.rch,nh4_in_kg,ammonium inflow,kg
+output.rch,nh4_out_kg,ammonium outflow,kg
+output.rch,no2_in_kg,nitrite inflow,kg
+output.rch,no2_out_kg,nitrite outflow,kg
+output.rch,minp_in_kg,mineral phosphorus inflow,kg
+output.rch,minp_out_kg,mineral phosphorus outflow,kg
+output.rch,chla_in_kg,chlorophyll a inflow,kg
+output.rch,chla_out_kg,chlorophyll a outflow,kg
+output.rch,cbod_in_kg,carbonaceous biochemical oxygen demand entering the reach,kg
+output.rch,cbod_out_kg,carbonaceous biochemical oxygen demand leaving the reach,kg
+output.rch,disox_in_kg,dissolved oxygen inflow,kg
+output.rch,disox_out_kg,dissolved oxygen outflow,kg
+output.rch,solpst_in_mg,dissolved pesticide inflow,mg
+output.rch,solpst_out_mg,dissolved pesticide outflow,mg
+output.rch,sorpst_in_mg,sorbed pesticide inflow,mg
+output.rch,sorpst_out_mg,sorbed pesticide outflow,mg
+output.rch,reactpst_mg,pesticide degradation,mg
+output.rch,volpst_mg,pesticide volatilization,mg
+output.rch,settlpst_mg,pesticide settling,mg
+output.rch,resusp_pst_mg,pesticide resuspension,mg
+output.rch,diffusepst_mg,pesticide diffusion,mg
+output.rch,reacbedpst_mg,bed pesticide degradation,mg
+output.rch,burypst_mg,pesticide burial,mg
+output.rch,bed_pst_mg,bed pesticide storage,mg
+output.rch,bactp_out_ct,persistent bacteria outflow,ct
+output.rch,bactlp_out_ct,less persistent bacteria outflow,ct
+output.rch,cmetal1_kg,metal 1,kg
+output.rch,cmetal2_kg,metal 2,kg
+output.rch,cmetal3_kg,metal 3,kg
+output.rch,tot_n_kg,total nitrogen,kg
+output.rch,tot_p_kg,total phosphorus,kg
+output.rch,no3conc_mg_l,nitrate concentration in reach outflow,mg/L
+output.rch,wtmp_degc,water temperature,degC
+output.rch,salt1,salt 1,
+output.rch,salt2,salt 2,
+output.rch,salt3,salt 3,
+output.rch,salt4,salt 4,
+output.rch,salt5,salt 5,
+output.rch,salt6,salt 6,
+output.rch,salt7,salt 7,
+output.rch,salt8,salt 8,
+output.rch,salt9,salt 9,
+output.rch,salt10,salt 10,
+output.rch,sar,sodium adsorption ratio,
+output.rch,ec,electrical conductivity,
+output.sub,record,record label,
+output.sub,sub,subbasin identifier,
+output.sub,gis,gis identifier,
+output.sub,mon,"julian day, month, year or averaging period",
+output.sub,area_km2,subbasin area,km2
+output.sub,precip_mm,precipitation,mm
+output.sub,snomelt_mm,snowmelt,mm
+output.sub,pet_mm,potential evapotranspiration,mm
+output.sub,et_mm,actual evapotranspiration,mm
+output.sub,sw_mm,soil water,mm
+output.sub,perc_mm,percolation,mm
+output.sub,surq_mm,surface runoff,mm
+output.sub,gw_q_mm,groundwater contribution to streamflow,mm
+output.sub,wyld_mm,water yield to the main channel,mm
+output.sub,syld_t_ha,sediment yield,t/ha
+output.sub,orgn_kg_ha,organic nitrogen,kg/ha
+output.sub,orgp_kg_ha,organic phosphorus,kg/ha
+output.sub,nsurq_kg_ha,nitrate in surface runoff,kg/ha
+output.sub,solp_kg_ha,soluble phosphorus,kg/ha
+output.sub,sedp_kg_ha,mineral phosphorus attached to sediment,kg/ha
+output.sub,lat_q_mm,lateral flow,mm
+output.sub,latno3_kg_ha,nitrate in lateral flow,kg/ha
+output.sub,gwno3_kg_ha,groundwater nitrate,kg/ha
+output.sub,chla_ug_l,chlorophyll a,ug/L
+output.sub,cbodu_mg_l,carbonaceous oxygen demand,mg/L
+output.sub,doxq_mg_l,dissolved oxygen,mg/L
+output.sub,tno3_kg_ha,tile drainage nitrate,kg/ha
+output.sub,qtile_mm,tile drainage flow,mm
+output.sub,tvap_kg_ha,phosphorus in crack flow,kg/ha
+output.hru,lulc,land use code,
+output.hru,hru,watershed hru identifier,
+output.hru,gis,gis identifier,
+output.hru,sub,subbasin identifier,
+output.hru,mgt,management code,
+output.hru,mon,"julian day, month, year or averaging period",
+output.hru,area_km2,hru area,km2
+output.hru,precip_mm,precipitation,mm
+output.hru,snofall_mm,snowfall,mm
+output.hru,snomelt_mm,snowmelt,mm
+output.hru,irr_mm,irrigation,mm
+output.hru,pet_mm,potential evapotranspiration,mm
+output.hru,et_mm,actual evapotranspiration,mm
+output.hru,sw_init_mm,initial soil water,mm
+output.hru,sw_end_mm,final soil water,mm
+output.hru,perc_mm,percolation,mm
+output.hru,gw_rchg_mm,groundwater recharge,mm
+output.hru,da_rchg_mm,deep aquifer recharge,mm
+output.hru,revap_mm,shallow aquifer water returning to the root zone,mm
+output.hru,sa_irr_mm,shallow aquifer irrigation,mm
+output.hru,da_irr_mm,deep aquifer irrigation,mm
+output.hru,sa_st_mm,shallow aquifer storage,mm
+output.hru,da_st_mm,deep aquifer storage,mm
+output.hru,surq_gen_mm,surface runoff generated in the hru,mm
+output.hru,surq_cnt_mm,surface runoff contribution to streamflow,mm
+output.hru,tloss_mm,transmission losses from tributary channels,mm
+output.hru,latqgen_mm,lateral flow generated,mm
+output.hru,gw_q_mm,groundwater contribution to streamflow,mm
+output.hru,wyld_mm,water yield to the main channel,mm
+output.hru,dailycn,average curve number,
+output.hru,tmp_av_degc,mean air temperature,degC
+output.hru,tmp_mx_degc,maximum air temperature,degC
+output.hru,tmp_mn_degc,minimum air temperature,degC
+output.hru,sol_tmp_degc,soil temperature,degC
+output.hru,solar_mj_m2,solar radiation,MJ/m2
+output.hru,syld_t_ha,sediment yield,t/ha
+output.hru,usle_t_ha,usle soil loss,t/ha
+output.hru,n_app_kg_ha,nitrogen fertilizer applied,kg/ha
+output.hru,p_app_kg_ha,phosphorus fertilizer applied,kg/ha
+output.hru,nauto_kg_ha,automatic nitrogen fertilization,kg/ha
+output.hru,pauto_kg_ha,automatic phosphorus fertilization,kg/ha
+output.hru,ngrz_kg_ha,grazing nitrogen,kg/ha
+output.hru,pgrz_kg_ha,grazing phosphorus,kg/ha
+output.hru,ncfrt_kg_ha,continuous fertilizer nitrogen,kg/ha
+output.hru,pcfrt_kg_ha,continuous fertilizer phosphorus,kg/ha
+output.hru,nrain_kg_ha,nitrate added in rainfall,kg/ha
+output.hru,nfix_kg_ha,nitrogen fixation,kg/ha
+output.hru,f_mn_kg_ha,fresh nitrogen mineralization,kg/ha
+output.hru,a_mn_kg_ha,active nitrogen mineralization,kg/ha
+output.hru,a_sn_kg_ha,active to stable nitrogen,kg/ha
+output.hru,f_mp_kg_ha,fresh phosphorus mineralization,kg/ha
+output.hru,ao_lp_kg_ha,organic to labile phosphorus,kg/ha
+output.hru,l_ap_kg_ha,labile to active phosphorus,kg/ha
+output.hru,a_sp_kg_ha,active to stable phosphorus,kg/ha
+output.hru,dnit_kg_ha,denitrification,kg/ha
+output.hru,nup_kg_ha,plant nitrogen uptake,kg/ha
+output.hru,pup_kg_ha,plant phosphorus uptake,kg/ha
+output.hru,orgn_kg_ha,organic nitrogen,kg/ha
+output.hru,orgp_kg_ha,organic phosphorus,kg/ha
+output.hru,sedp_kg_ha,mineral phosphorus attached to sediment,kg/ha
+output.hru,nsurq_kg_ha,nitrate in surface runoff,kg/ha
+output.hru,nlatq_kg_ha,nitrate in lateral flow,kg/ha
+output.hru,no3l_kg_ha,nitrate leaching,kg/ha
+output.hru,no3gw_kg_ha,groundwater nitrate,kg/ha
+output.hru,solp_kg_ha,soluble phosphorus,kg/ha
+output.hru,p_gw_kg_ha,groundwater phosphorus,kg/ha
+output.hru,w_strs_days,water stress days,days
+output.hru,tmp_strs_days,temperature stress days,days
+output.hru,n_strs_days,nitrogen stress days,days
+output.hru,p_strs_days,phosphorus stress days,days
+output.hru,biom_t_ha,total plant biomass including roots,t/ha
+output.hru,lai,leaf area index,
+output.hru,yld_t_ha,crop yield,t/ha
+output.hru,bactp_ct,persistent bacteria,ct
+output.hru,bactlp_ct,less persistent bacteria,ct
+output.hru,wtab_cli_mm,water table depth from climate,mm
+output.hru,wtab_sol_mm,soil water table depth,mm
+output.hru,sno_mm,snow water content,mm
+output.hru,cmup_kg_ha,topsoil carbon,kg/ha
+output.hru,cmtot_kg_ha,total soil carbon,kg/ha
+output.hru,qtile_mm,tile drainage flow,mm
+output.hru,tno3_kg_ha,tile drainage nitrate,kg/ha
+output.hru,lno3_kg_ha,lateral nitrate,kg/ha
+output.hru,gw_q_d_mm,deep groundwater flow,mm
+output.hru,latqcnt_mm,lateral flow contribution,mm
+output.hru,tvap_kg_ha,phosphorus in crack flow,kg/ha
+watout.dat,year,calendar year,
+watout.dat,day,julian day,
+watout.dat,step,time step,
+watout.dat,flow_cms,outlet streamflow,m3/s
+watout.dat,sed_mg_l,sediment concentration,mg/L
+watout.dat,orgn_mg_l,organic nitrogen,mg/L
+watout.dat,orgp_mg_l,organic phosphorus,mg/L
+watout.dat,no3_mg_l,nitrate,mg/L
+watout.dat,nh3_mg_l,ammonia,mg/L
+watout.dat,no2_mg_l,nitrite,mg/L
+watout.dat,minp_mg_l,mineral phosphorus,mg/L
+watout.dat,cbod_mg_l,carbonaceous oxygen demand,mg/L
+watout.dat,disox_mg_l,dissolved oxygen,mg/L
+watout.dat,chla_ug_l,chlorophyll a,ug/L
+watout.dat,solpst_mg_l,dissolved pesticide,mg/L
+watout.dat,sorpst_mg_l,sorbed pesticide,mg/L
+watout.dat,bactp_ct_l,persistent bacteria,ct/L
+watout.dat,bactlp_ct_l,less persistent bacteria,ct/L
+watout.dat,cmetal1_mg_l,metal 1,mg/L
+watout.dat,cmetal2_mg_l,metal 2,mg/L
+watout.dat,cmetal3_mg_l,metal 3,mg/L
+watout.dat,temp_degc,water temperature,degC

@@ -1,0 +1,37 @@
+[
+  {
+    "output_file": "watout.dat",
+    "column_name": "flow_cms",
+    "location": []
+  },
+  {
+    "output_file": "output.rch",
+    "column_name": "flow_out_cms",
+    "location": [
+      1
+    ]
+  },
+  {
+    "output_file": "output.rch",
+    "column_name": "evap_cms",
+    "location": [
+      1,
+      2
+    ]
+  },
+  {
+    "output_file": "output.sub",
+    "column_name": "pet_mm",
+    "location": [
+      1
+    ]
+  },
+  {
+    "output_file": "output.sub",
+    "column_name": "et_mm",
+    "location": [
+      1,
+      2
+    ]
+  }
+]

@@ -1,0 +1,82 @@
+[
+  {
+    "Parameter": "GW_DELAY.gw",
+    "Change": "absolute",
+    "Min": 50.0,
+    "Max": 450.0,
+    "Subbasin": "All",
+    "Landuse": "All",
+    "Soil": "All",
+    "Slope": "All"
+  },
+  {
+    "Parameter": "CN2.mgt",
+    "Change": "relative",
+    "Min": -0.25,
+    "Max": 0.25,
+    "Subbasin": "All",
+    "Landuse": "All",
+    "Soil": "All",
+    "Slope": "All"
+  },
+  {
+    "Parameter": "SOL_K.sol",
+    "Change": "relative",
+    "Min": -0.25,
+    "Max": 0.25,
+    "Subbasin": "All",
+    "Landuse": "All",
+    "Soil": "All",
+    "Slope": "All"
+  },
+  {
+    "Parameter": "ALPHA_BF.gw",
+    "Change": "replace",
+    "Min": 0.01,
+    "Max": 0.4,
+    "Subbasin": "All",
+    "Landuse": "All",
+    "Soil": "All",
+    "Slope": "All"
+  },
+  {
+    "Parameter": "ESCO.hru",
+    "Change": "replace",
+    "Min": 0.5,
+    "Max": 0.99,
+    "Subbasin": "All",
+    "Landuse": "All",
+    "Soil": "All",
+    "Slope": "All"
+  },
+  {
+    "Parameter": "SURLAG.hru",
+    "Change": "replace",
+    "Min": 0.1,
+    "Max": 10.0,
+    "Subbasin": "All",
+    "Landuse": "All",
+    "Soil": "All",
+    "Slope": "All"
+  },
+  {
+    "Parameter": "CH_K2.rte",
+    "Change": "replace",
+    "Min": 0.0,
+    "Max": 0.5,
+    "Subbasin": "All",
+    "Landuse": "",
+    "Soil": "",
+    "Slope": ""
+  },
+  {
+    "Parameter": "SURLAG.bsn",
+    "Change": "replace",
+    "Min": 3.0,
+    "Max": 6.0,
+    "Subbasin": "",
+    "Landuse": "",
+    "Soil": "",
+    "Slope": ""
+  }
+]

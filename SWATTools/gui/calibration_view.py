@@ -12,8 +12,12 @@ import pandas as pd
 import altair as alt
 import streamlit as st
 
+from SWATTools.run_model.selection_json import read_selection, selection_json
 from SWATTools.run_model.get_hru_info import get_hru_info
 from SWATTools.run_model.observed_file_names import observed_file_names
+from SWATTools.run_model.output_catalogue import (
+    LOCATIONS, location_ids, normalize_outputs, output_catalogue, validate_outputs, variable_name,
+)
 from SWATTools.run_model.behavioral import (
     behavioral_uncertainty_table, read_behavioral_observations, select_behavioral_simulations,
 )
@@ -116,10 +120,10 @@ CALIBRATION_STEPS = (
 
 def _output_table() -> pd.DataFrame:
     if "calibration_outputs" not in st.session_state:
-        st.session_state["calibration_outputs"] = pd.read_csv(
-            DATA / "default_outputs.csv", dtype=str, keep_default_na=False,
-        )
+        st.session_state["calibration_outputs"] = read_selection(DATA / "default_outputs.json")
         st.session_state["calibration_outputs_revision"] = 0
+    if "FileType" in st.session_state["calibration_outputs"]:
+        st.session_state["calibration_outputs"] = normalize_outputs(st.session_state["calibration_outputs"])
     return st.session_state["calibration_outputs"]
 
 
@@ -134,6 +138,13 @@ def _load_observed_uploads() -> None:
     if not files:
         return
     try:
+        expected = observed_file_names(_output_table())["Observed file name"].tolist()
+        selected = [file.name for file in files]
+        if len(set(selected)) != len(selected) or not set(selected).issubset(expected):
+            raise ValueError("Select files listed under Show accepted file names.")
+        for name in selected:
+            if expected.count(name) > 1:
+                raise ValueError(f"{name} matches multiple outputs. Select only one source for this variable and location.")
         with TemporaryDirectory() as folder:
             paths = []
             for file in files:
@@ -144,10 +155,6 @@ def _load_observed_uploads() -> None:
         if result["message"]:
             raise ValueError(result["message"])
         st.session_state["calibration_observed_preview"] = result["data"]
-        expected = observed_file_names(_output_table())["Observed file name"].tolist()
-        selected = [file.name for file in files]
-        if len(set(selected)) != len(selected) or not set(selected).issubset(expected):
-            raise ValueError("Select files listed under Show accepted file names.")
         st.session_state["calibration_observed_data"] = {
             "files": selected, "data": result["data"], "outputs": _output_table().copy(),
         }
@@ -174,7 +181,6 @@ def _performance_table_for_result(
             if Path(filename).suffix.lower() != ".csv":
                 filename = f"{filename}.csv"
             path = Path(folder) / filename
-            # The shared scorer expects the same obs_var_N.csv files used by manual checks.
             frame.to_csv(path, index=False)
             observed_paths.append(path)
         performance = calculate_performance_table(observed_paths, result["manifest"])
@@ -301,7 +307,7 @@ def _render_automatic_results(result: dict) -> None:
 
     labels = {}
     for number, filename, column, unit, _ in result["variables"].itertuples(index=False, name=None):
-        labels[number] = f"{number}. {filename} · column {column}"
+        labels[number] = f"{number}. {variable_name(filename, column)} · {filename}"
         if pd.notna(unit):
             labels[number] += f" · location {unit:g}"
 
@@ -351,7 +357,7 @@ def _render_automatic_results(result: dict) -> None:
     try:
         band = behavioral_uncertainty_table(ranked, manifest, variables=[variable],
                                             performance=performance)
-        observed = read_behavioral_observations(result["observed_paths"], variable)
+        observed = read_behavioral_observations(result["observed_paths"], variable, manifest)
         # Long daily runs can exceed Altair's default row limit; keep every timestep.
         with alt.data_transformers.enable("default", max_rows=None):
             st.altair_chart(_behavioral_chart(band, observed, labels[variable]), width="stretch",
@@ -400,6 +406,7 @@ def _render_automatic_calibration() -> None:
         try:
             if not matching:
                 return
+            outputs = validate_outputs(outputs, st.session_state["calibration_txtinout_folder"])
             run_folder = (Path(st.session_state["calibration_working_folder"]).expanduser().resolve()
                           / "automatic_runs" / uuid4().hex[:12])
             started = start_background_job(
@@ -423,42 +430,113 @@ def _render_automatic_calibration() -> None:
         _render_automatic_results(result)
 
 
-def _save_output_edits(widget_key: str) -> None:
-    table = _output_table().copy()
-    edits = st.session_state[widget_key]
-    for row, changes in edits["edited_rows"].items():
-        for column, value in changes.items():
-            table.at[int(row), column] = value
-    table = table.drop(index=edits["deleted_rows"])
-    if edits["added_rows"]:
-        table = pd.concat([table, pd.DataFrame(edits["added_rows"])], ignore_index=True)
-    st.session_state["calibration_outputs"] = table.fillna("").reset_index(drop=True)
+def _location_options(filename: str, folder: Path) -> dict[int, str]:
+    if not folder.is_dir():
+        return {}
+    if filename == "output.hru":
+        return {
+            row.hru_number: (f"hru {row.hru_number} · subbasin {row.subbasin_number} · "
+                             f"{row.land_use} · {row.soil_type} · slope {row.slope}")
+            for row in get_hru_info(folder).itertuples()
+        }
+    ids = sorted(location_ids(filename, folder))
+    return {i: f"{LOCATIONS[filename]} {i}" for i in ids}
+
+
+def _individual_outputs(table: pd.DataFrame) -> pd.DataFrame:
+    """Expand grouped selections in the exact order used for observed files."""
+    rows = [(file, name, "" if pd.isna(unit) else f"{unit:g}")
+            for _, file, name, unit, _ in observed_file_names(table).itertuples(index=False, name=None)]
+    return pd.DataFrame(rows, columns=table.columns)
+
+
+def _store_outputs(table: pd.DataFrame) -> None:
+    # Keep adjacent locations together so the reader scans the file once.
+    # Keep series in the same order as the run manifest.
+    rows = []
+    for file, name, location in table.itertuples(index=False, name=None):
+        if location and rows and rows[-1][:2] == [file, name]:
+            rows[-1][2] += "," + location
+        else:
+            rows.append([file, name, location])
+    st.session_state["calibration_outputs"] = pd.DataFrame(rows, columns=table.columns)
     st.session_state["calibration_outputs_revision"] += 1
 
 
 def render_calibration_outputs() -> None:
-    """Edit output selections, preserving compound column and reach expressions."""
+    """Search all source files by variable name, description or unit."""
     st.subheader("Model outputs")
     try:
-        table = _output_table()
-    except (OSError, ValueError) as error:
-        st.error(f"Could not load default model outputs: {error}")
+        table = _individual_outputs(_output_table())
+        options = {f"{v.label} · {file}": (file, name)
+                   for (file, name), v in output_catalogue().items()}
+    except (OSError, ValueError, KeyError) as error:
+        st.error(f"Could not load model outputs: {error}")
         return
-    key = f"calibration_outputs_editor_{st.session_state['calibration_outputs_revision']}"
-    st.data_editor(
-        table, key=key, hide_index=True, width="stretch", num_rows="dynamic",
-        on_change=_save_output_edits, args=(key,),
-        column_config={column: st.column_config.TextColumn(column) for column in table.columns},
+    busy = background_job_running()
+    choice = st.selectbox(
+        "Search output variables", sorted(options), index=None,
+        placeholder="Type a name, process or unit, e.g. flow_out, evapotranspiration or mm",
+        key="calibration_variable_search", disabled=busy,
     )
-    st.caption("Edit, add or delete output rows. Changes are kept for this session.")
+    if choice:
+        file, name = options[choice]
+        locations = [""]
+        if file in LOCATIONS:
+            folder = Path(st.session_state.get("calibration_txtinout_folder") or "").expanduser()
+            try:
+                labels = _location_options(file, folder)
+            except OSError as error:
+                st.error(f"Could not read model locations: {error}")
+                return
+            key = f"calibration_locations_{file}_{folder}"
+            if labels:
+                ids = st.multiselect(f"Select {LOCATIONS[file]} locations", list(labels),
+                                     format_func=labels.__getitem__, key=key, disabled=busy)
+                locations = [str(i) for i in ids]
+            else:
+                raw = st.text_input(f"{LOCATIONS[file]} IDs (comma-separated)",
+                                    key=key + "_manual", disabled=busy)
+                locations = list(dict.fromkeys(i.strip() for i in raw.split(",") if i.strip()))
+                if any(not i.isdecimal() or int(i) < 1 for i in locations):
+                    st.error("Use positive whole numbers for location IDs.")
+                    locations = []
+                locations = list(dict.fromkeys(str(int(i)) for i in locations))
+        existing = set(table.loc[(table.output_file == file) & (table.column_name == name), "location"])
+        additions = [(file, name, loc) for loc in locations if loc not in existing]
+        if locations and not additions:
+            st.caption("Already selected.")
+        if st.button("Add output", key="calibration_add_output", disabled=busy or not additions,
+                     type="primary"):
+            table = pd.concat([table, pd.DataFrame(additions, columns=table.columns)], ignore_index=True)
+            _store_outputs(table)
+            st.rerun()
+
+    st.markdown("#### Selected outputs")
+    if table.empty:
+        st.info("Search above and add an output to continue.")
+        return
+    rows = []
+    for file, name, loc in table.itertuples(index=False, name=None):
+        item = output_catalogue().get((file, name))
+        rows.append({"variable": name, "description": item.description if item else "",
+                     "unit": item.unit if item else "", "file": file,
+                     "location": f"{LOCATIONS[file]} {loc}" if loc else "outlet"})
+    revision = st.session_state["calibration_outputs_revision"]
+    selection = st.dataframe(
+        pd.DataFrame(rows), hide_index=True, width="stretch", on_select="rerun",
+        selection_mode="multi-row", key=f"calibration_selected_outputs_{revision}",
+    )
+    remove = selection.selection.rows
+    if st.button("Remove selected", disabled=busy or not remove, key="calibration_remove_outputs"):
+        _store_outputs(table.drop(index=remove))
+        st.rerun()
 
 
 def _parameter_table() -> pd.DataFrame:
     """Keep selected ranges independent of the editor's widget lifecycle."""
     if "calibration_ranges" not in st.session_state:
-        st.session_state["calibration_ranges"] = pd.read_csv(
-            DATA / "selected_parameter_ranges.csv", keep_default_na=False,
-        )
+        st.session_state["calibration_ranges"] = read_selection(DATA / "selected_parameter_ranges.json")
         st.session_state["calibration_ranges_revision"] = 0
     return st.session_state["calibration_ranges"]
 
@@ -673,6 +751,7 @@ def render_calibration_content() -> None:
                 if st.button("Run SWAT", key="calibration_run_manual",
                              type="primary", disabled=background_job_running()):
                     try:
+                        outputs = validate_outputs(_output_table(), st.session_state["calibration_txtinout_folder"])
                         run_folder = (Path(st.session_state["calibration_working_folder"])
                                       .expanduser().resolve() / "manual_runs" / uuid4().hex[:12])
                         started = start_background_job(
@@ -684,7 +763,7 @@ def render_calibration_content() -> None:
                             st.session_state["calibration_working_folder"],
                             _parameter_table().copy(),
                             dict(st.session_state.get("calibration_manual_values", {})),
-                            _output_table().copy(),
+                            outputs,
                             function_kwargs={"run_directory": str(run_folder),
                                              "constituent_processes": nutrients},
                         )
@@ -791,7 +870,7 @@ def render_calibration_sidebar(container: Any) -> None:
         readiness.info("Use step 5 to run SWAT manually or sample these ranges in automatic mode.")
     outputs = _calibration_section(container, 2)
     if active == 2:
-        outputs.caption("Edit the model outputs table in the right panel.")
+        outputs.caption("Search by variable or description, then select locations.")
     observed = _calibration_section(container, 3)
     if active == 3:
         observed.caption("Upload CSV files with date, value, and calibration_or_validation columns; extra columns are ignored.")
@@ -856,11 +935,11 @@ def calibration_session_zip(state: Any) -> bytes:
     generated["calibration/session_config.json"] = (
         json.dumps(settings, indent=2) + "\n"
     ).encode("utf-8")
-    for key, name in (("calibration_ranges", "parameter_selection.csv"),
-                      ("calibration_outputs", "output_extraction.csv")):
+    for key, name in (("calibration_ranges", "parameter_selection.json"),
+                      ("calibration_outputs", "output_extraction.json")):
         table = state.get(key)
         if table is not None:
-            generated[f"calibration/{name}"] = table.to_csv(index=False).encode("utf-8")
+            generated[f"calibration/{name}"] = selection_json(table).encode("utf-8")
     observed = state.get("calibration_observed_data")
     if observed:
         for stem, table in observed["data"].items():

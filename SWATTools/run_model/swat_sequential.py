@@ -11,7 +11,8 @@ from typing import NoReturn
 
 import pandas as pd
 
-from .get_hru_info import get_hru_info
+from .output_catalogue import validate_outputs
+from .observed_file_names import observed_file_names
 from .rswat_compat import get_number_output_var, get_rch_number, read_output_file, read_watout_file
 from .updated_file_content import apply_parameter_set
 from ..compile_model.executable import make_executable
@@ -31,19 +32,19 @@ def _stop_output_failure(work: Path, context: str, error: Exception) -> NoReturn
 
 def _extract_output(item, model: Path, simulation_time: dict, from_to_date):
     """Read one extraction row; leave failure reporting to the caller."""
-    columns = [int(value.strip()) for value in str(item.Column).split(",")]
-    if str(item.FileType).strip() == "watout.dat":
+    columns = [value.strip().lower() for value in str(item.column_name).split(",")]
+    if str(item.output_file).strip() == "watout.dat":
         dates = pd.date_range(from_to_date[0], from_to_date[1], freq="D")
-        series = read_watout_file(model / str(item.FileName), columns, *from_to_date)
+        series = read_watout_file(model / str(item.output_file), columns, *from_to_date)
         expected = len(columns)
     else:
-        parsed_groups = get_rch_number(str(item.Reach))
+        parsed_groups = get_rch_number(str(item.location))
         if any(unit < 1 or int(unit) != unit for group in parsed_groups for unit in group):
-            raise ValueError(f"Invalid output unit IDs: {item.Reach}")
+            raise ValueError(f"Invalid output unit IDs: {item.location}")
         groups = [[int(unit) for unit in group] for group in parsed_groups]
         if len(columns) != len(groups):
             raise ValueError("Each output column must have one unit group")
-        series = read_output_file(model / str(item.FileName), columns, groups,
+        series = read_output_file(model / str(item.output_file), columns, groups,
                                   simulation_time=simulation_time, from_to_date=from_to_date)
         expected = sum(map(len, groups))
         code = int(simulation_time["time_step_code"])
@@ -68,17 +69,14 @@ def _prepare_hru_output(model: Path, output_extraction: pd.DataFrame) -> None:
     """Enable requested HRUs in the worker copy without changing source inputs."""
     requested = set()
     for item in output_extraction.itertuples(index=False):
-        if str(item.FileType).strip() == "output.hru":
-            for group in get_rch_number(str(item.Reach)):
+        if str(item.output_file).strip() == "output.hru":
+            for group in get_rch_number(str(item.location)):
                 for unit in group:
                     if unit < 1 or int(unit) != unit:
                         raise ValueError(f"Invalid HRU ID: {unit}")
                     requested.add(int(unit))
     if not requested:
         return
-    available = set(get_hru_info(model)["hru_number"].astype(int))
-    if missing := requested - available:
-        raise ValueError(f"Requested HRUs absent from model: {sorted(missing)}")
     cio = model / "file.cio"
     lines = cio.read_text(encoding="cp1252").splitlines()
     marker = next((i for i, line in enumerate(lines)
@@ -119,16 +117,11 @@ def run_swat_sequential(
     executable = Path(swat_executable)
     if not model.is_dir() or not executable.is_file():
         raise FileNotFoundError(model if not model.is_dir() else executable)
+    output_extraction = validate_outputs(output_extraction, model)
     local_executable = model / executable.name
     if local_executable.resolve() != executable.resolve():
         shutil.copy2(executable, local_executable)
     make_executable(local_executable)
-    if list(output_extraction.columns) != ["FileType", "FileName", "Column", "Reach"]:
-        raise ValueError("Expected FileType, FileName, Column, Reach columns")
-    allowed_file_types = {"watout.dat", "output.rch", "output.hru", "output.sub"}
-    if any(str(row.FileType).strip() not in allowed_file_types
-           for row in output_extraction.itertuples()):
-        raise ValueError(f"Unsupported output file type; expected one of {sorted(allowed_file_types)}")
     if len(parameter_sets.columns) != len(parameter_plan["parameter_range"]) + 1:
         raise ValueError("Parameter set width does not match the update plan")
     try:
@@ -137,8 +130,10 @@ def run_swat_sequential(
     except Exception as error:
         _stop_output_failure(work, f"worker {worker_number}, output preparation", error)
 
-    output_dir = work
-    output_paths: list[Path] = []
+    output_paths = [
+        work / f"{Path(name).stem}_worker_{worker_number}.csv"
+        for name in observed_file_names(output_extraction)["Observed file name"]
+    ]
     for iteration, row in enumerate(parameter_sets.itertuples(index=False, name=None), 1):
         simulation_id, *values = row
         apply_parameter_set(parameter_plan, values, model)
@@ -148,7 +143,7 @@ def run_swat_sequential(
             for filename in parameter_plan["files"]:
                 shutil.copy2(model / filename, snapshot / filename)
         # Never extract stale results left by a previous simulation or source copy.
-        for name in set(output_extraction["FileName"].astype(str)):
+        for name in set(output_extraction["output_file"].astype(str)):
             (model / name).unlink(missing_ok=True)
         try:
             result = subprocess.run([str(local_executable)], cwd=model, capture_output=True,
@@ -161,7 +156,7 @@ def run_swat_sequential(
             raise RuntimeError(f"SWAT simulation {simulation_id} failed: {result.stderr[-2000:]}")
         if snapshot_directory is not None:
             snapshot = Path(snapshot_directory) / f"run_{iteration}"
-            for name in {"hyd.out", *output_extraction["FileName"].astype(str)}:
+            for name in {"hyd.out", *output_extraction["output_file"].astype(str)}:
                 path = model / name
                 if path.is_file():
                     try:
@@ -169,7 +164,6 @@ def run_swat_sequential(
                     except Exception as error:
                         _stop_output_failure(work, f"worker {worker_number}, simulation {simulation_id}, "
                                              f"snapshotting {path}", error)
-        output_variable_index = 0
         extracted = []
         for row_number, item in enumerate(output_extraction.itertuples(index=False), 1):
             try:
@@ -177,7 +171,7 @@ def run_swat_sequential(
             except Exception as error:
                 _stop_output_failure(
                     work, f"worker {worker_number}, simulation {simulation_id}, extraction row {row_number}, "
-                    f"file {item.FileName}, columns {item.Column}, units {item.Reach}", error)
+                    f"file {item.output_file}, columns {item.column_name}, units {item.location}", error)
             for values in series:
                 extracted.append((selected_dates, values))
         if len(extracted) != expected_outputs:
@@ -185,9 +179,7 @@ def run_swat_sequential(
                                  ValueError(f"Extracted {len(extracted)} outputs; expected {expected_outputs}"))
         # Finish extraction before writing, so a failed final row cannot leave
         # apparently successful CSVs for only the earlier output variables.
-        for selected_dates, values in extracted:
-            output_variable_index += 1
-            path = output_dir / f"output_worker_{worker_number}_variable_{output_variable_index}.csv"
+        for path, (selected_dates, values) in zip(output_paths, extracted, strict=True):
             try:
                 pd.DataFrame({
                     "date": selected_dates.strftime("%Y-%m-%d"),
@@ -198,8 +190,6 @@ def run_swat_sequential(
             except Exception as error:
                 _stop_output_failure(work, f"worker {worker_number}, simulation {simulation_id}, "
                                      f"writing {path}", error)
-            if iteration == 1:
-                output_paths.append(path)
         with (work / "CurrentSimulationReport.log").open("a", encoding="utf-8") as handle:
             handle.write(f"Finished_simulation_number {iteration} out_of {len(parameter_sets)} on_worker {worker_number}\n")
     return output_paths

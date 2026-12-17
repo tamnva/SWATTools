@@ -15,6 +15,9 @@ from uuid import uuid4
 import pandas as pd
 
 from . import get_hru_info, get_sim_time, lhs_range, load_swat_param
+from .output_catalogue import normalize_outputs, validate_outputs
+from .observed_file_names import observed_file_names
+from .selection_json import read_selection, selection_json
 from .swat_sequential import run_swat_sequential
 from .updated_file_content import updated_file_content
 from ..config import DEFAULT_CONFIG, read_config_section
@@ -41,8 +44,9 @@ def _read_parameter_selection(config: dict, resolve_path) -> pd.DataFrame:
         if selection.empty:
             selection = pd.DataFrame(columns=columns)
     else:
-        selection = pd.read_csv(resolve_path("parameter_selection", DATA / "selected_parameter_ranges.csv"),
-                                keep_default_na=False)
+        selection = read_selection(resolve_path("parameter_selection", DATA / "selected_parameter_ranges.json"))
+        if selection.empty and not len(selection.columns):
+            selection = pd.DataFrame(columns=columns)
     if set(selection.columns) != set(columns):
         raise ValueError(f"Parameter selection needs columns {columns}")
     selection = selection[columns]
@@ -95,25 +99,19 @@ def _prepare_parameter_sets(selection: pd.DataFrame, plan: dict, supplied_sets: 
 
 def _read_output_extraction(config: dict, resolve_path) -> pd.DataFrame:
     """Load requested outputs and reject paths outside the worker model."""
-    columns = ["FileType", "FileName", "Column", "Reach"]
     if isinstance(config.get("output_extraction"), list):
         extraction = pd.DataFrame(config["output_extraction"])
-        if set(extraction.columns) == set(columns):
-            extraction = extraction[columns].fillna("").astype(str)
     else:
-        extraction = pd.read_csv(resolve_path("output_extraction", DATA / "default_outputs.csv"),
-                                 dtype=str, keep_default_na=False)
-    if list(extraction.columns) != columns or extraction.empty:
-        raise ValueError("output_extraction needs FileType, FileName, Column, Reach and at least one row")
-    for name in extraction.FileName:
-        if not name or Path(name).name != name or name in {".", ".."}:
-            raise ValueError("Output FileName must be a local filename, not a path")
+        extraction = read_selection(resolve_path("output_extraction", DATA / "default_outputs.json"))
+    extraction = normalize_outputs(extraction)
+    if extraction.empty:
+        raise ValueError("output_extraction needs at least one row")
+    # Only generated output files may be removed from a worker directory.
     allowed = {"watout.dat", "output.rch", "output.sub", "output.hru"}
-    if not set(extraction.FileType).issubset(allowed):
-        raise ValueError(f"Output FileType must be one of {sorted(allowed)}")
-    # These are generated outputs, not arbitrary files to remove before a run.
-    if not set(extraction.FileName).issubset(allowed):
-        raise ValueError(f"Output FileName must be one of {sorted(allowed)}")
+    for index, filename in enumerate(extraction.output_file, 1):
+        if filename not in allowed:
+            raise ValueError(f"output_extraction row {index}: unknown output_file {filename!r}; "
+                             f"choose one of {sorted(allowed)}")
     return extraction
 
 
@@ -198,6 +196,7 @@ def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
     if work.exists():
         raise FileExistsError(f"Choose a new output_dir: {work}")
 
+    extraction = validate_outputs(_read_output_extraction(config, path), source)
     selection = _read_parameter_selection(config, path)
     plan = updated_file_content(get_hru_info(source), selection,
                                 load_swat_param(path("parameter_metadata")), source)
@@ -207,16 +206,16 @@ def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
     samples = _prepare_parameter_sets(selection, plan, supplied_sets, count, seed)
     count = len(samples)
     workers = min(requested_workers, count)
-    extraction = _read_output_extraction(config, path)
     timing = get_sim_time(source)
     period = _evaluation_period(timing)
 
     # mkdir is exclusive: concurrent requests cannot overwrite one another.
     work.mkdir(parents=True)
     samples.to_csv(work / "parameter_sets.csv", index=False)
-    selection.to_csv(work / "parameter_selection.csv", index=False)
-    extraction.to_csv(work / "output_extraction.csv", index=False)
+    (work / "parameter_selection.json").write_text(selection_json(selection), encoding="utf-8")
+    (work / "output_extraction.json").write_text(selection_json(extraction), encoding="utf-8")
     manifest = {"completed": False, "config_file": str(config_file), "settings": config,
+                "observed_filenames": observed_file_names(extraction)["Observed file name"].tolist(),
                 "model_dir": str(source), "swat_executable": str(executable),
                 "output_dir": str(work), "n_parameter_sets": count, "n_workers": workers,
                 "model_folders": [str(work / f"TxtInOut_{i}") for i in range(1, workers + 1)],

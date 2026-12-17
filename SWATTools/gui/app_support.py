@@ -116,7 +116,7 @@ def model_setup_session_zip(output_root: Path, gis_folder: Path, model_dir: Path
         raise ValueError("Generated files must be inside the session output folder")
     files = {
         name: generation / name for name in
-        ("config.json", "manifest.json", "parameter_selection.csv", "output_extraction.csv")
+        ("config.json", "manifest.json", "parameter_selection.json", "output_extraction.json")
     }
     if not files["config.json"].is_file():
         files["config.json"] = generation / "GUI" / "config.json"
@@ -140,7 +140,7 @@ def centered_alert(message: object, kind: str = "error") -> None:
         f"""<div id="{alert_id}" class="swat-centered-alert swat-centered-alert-{kind}" role="alert">
           <div class="swat-centered-alert-title">{title}</div>
           <div class="swat-centered-alert-message">{safe_message}</div>
-          <button type="button" aria-label="Dismiss {title.lower()}" onclick="document.getElementById('{alert_id}').remove()">Ã—</button>
+          <button type="button" aria-label="Dismiss {title.lower()}" onclick="document.getElementById('{alert_id}').remove()">&times;</button>
         </div>""",
         unsafe_allow_html=True,
     )

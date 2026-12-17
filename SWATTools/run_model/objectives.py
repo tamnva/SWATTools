@@ -106,17 +106,32 @@ def _performance_series(frame: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
+def worker_observation_name(path: str | Path) -> str | None:
+    """Strip only the final worker suffix, retaining underscores in variable names."""
+    match = re.fullmatch(r"(.+)_worker_[1-9]\d*\.csv", Path(path).name.lower())
+    return f"{match[1]}.csv" if match else None
+
+
+def worker_variable(path: str | Path, names: Sequence[str]) -> int | None:
+    """Resolve named outputs using manifest order, retaining legacy run support."""
+    legacy = re.fullmatch(r"output_worker_\d+_variable_(\d+)\.csv", Path(path).name)
+    if legacy:
+        return int(legacy[1])
+    name = worker_observation_name(path)
+    return names.index(name) + 1 if name and names.count(name) == 1 else None
+
+
 def calculate_performance_table(
     observed_files: Sequence[str | Path],
     manifest_file: str | Path | Sequence[str | Path] | dict,
 ) -> pd.DataFrame | None:
     """Score extracted SWAT ensembles using every registered objective.
 
-    Pass observed ``obs_var_N.csv`` paths and the ``run_manifest.json`` path
+    Pass observed ``column_name_location.csv`` paths and the ``run_manifest.json`` path
     returned by ``run_swat_from_config``. The manifest's output files are
     loaded internally; a manifest dictionary or explicit output-file sequence
     is also accepted for compatibility. Extracted files must use
-    ``output_worker_W_variable_N.csv`` with date/value/parameterset columns.
+    ``column_name_location_worker_W.csv`` with date/value/parameterset columns.
     Only simulation variables named by the observed files are loaded.
     Observations use date/value and optionally calibration_or_validation.
     Dates must be YYYY-MM-DD. Variable N must represent the same unit, quantity
@@ -154,14 +169,24 @@ def calculate_performance_table(
     else:
         simulated_files = manifest_file
 
+    expected = manifest_file.get("observed_filenames", []) if isinstance(manifest_file, dict) else []
+    if not expected:
+        expected = list(dict.fromkeys(name for path in simulated_files
+                                      if (name := worker_observation_name(path))))
     observations: dict[int, Path] = {}
     try:
         for filename in observed_files:
             path = Path(filename)
             match = re.fullmatch(r"obs_var_(\d+)\.csv", path.name, re.IGNORECASE)
-            if match is None or int(match[1]) in observations:
-                raise ValueError(f"Expected unique obs_var_N.csv filenames; got {path.name}")
-            observations[int(match[1])] = path
+            if match:
+                number = int(match[1])
+            elif expected.count(path.name.lower()) == 1:
+                number = expected.index(path.name.lower()) + 1
+            else:
+                raise ValueError(f"Unknown or ambiguous observed filename: {path.name}")
+            if number in observations:
+                raise ValueError(f"Duplicate observations for variable {number}: {path.name}")
+            observations[number] = path
         if not observations:
             raise ValueError("No observed files supplied")
     except (ValueError, TypeError) as error:
@@ -174,24 +199,21 @@ def calculate_performance_table(
         simulated_files = [
             filename
             for filename in simulated_files
-            if (match := re.fullmatch(
-                r"output_worker_\d+_variable_(\d+)\.csv", Path(filename).name
-            ))
-            and int(match[1]) in requested_variables
+            if worker_variable(filename, expected) in requested_variables
         ]
     simulations: dict[int, list[pd.DataFrame]] = {}
     try:
         for filename in simulated_files:
             path = Path(filename)
-            match = re.fullmatch(r"output_worker_\d+_variable_(\d+)\.csv", path.name)
-            if match is None:
+            number = worker_variable(path, expected)
+            if number is None:
                 raise ValueError(f"Unrecognized extracted output filename: {path.name}")
             frame = pd.read_csv(path)
             if not {"date", "value", "parameterset"}.issubset(frame):
                 raise ValueError(f"{path.name} requires date, value and parameterset columns")
             if frame.empty or frame.parameterset.isna().any():
                 raise ValueError(f"{path.name} has no rows or has missing parameter-set IDs")
-            simulations.setdefault(int(match[1]), []).append(frame)
+            simulations.setdefault(number, []).append(frame)
         if not simulations:
             raise ValueError("No extracted simulation files supplied")
     except (OSError, ValueError, TypeError, UnicodeError) as error:

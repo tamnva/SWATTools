@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from SWATTools.run_model.selection_json import selection_json
 from SWATTools.model_setup.main import PACKAGE_CONFIG
 from SWATTools.config import read_config, rebase_setup_paths
 
@@ -121,13 +122,13 @@ def save_gui_config(
     run.pop("evaluation_start", None)
     run.pop("evaluation_end", None)
     for setting, key, filename in (
-        ("calibration_ranges", "parameter_selection", "parameter_selection.csv"),
-        ("calibration_outputs", "output_extraction", "output_extraction.csv"),
+        ("calibration_ranges", "parameter_selection", "parameter_selection.json"),
+        ("calibration_outputs", "output_extraction", "output_extraction.json"),
     ):
         table = session_state.get(setting)
         if table is not None:
             output_root.mkdir(parents=True, exist_ok=True)
-            table.to_csv(output_root / filename, index=False)
+            (output_root / filename).write_text(selection_json(table), encoding="utf-8")
             if key == "parameter_selection":
                 run.pop("parameters", None)
             run[key] = str((output_root / filename).resolve())

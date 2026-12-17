@@ -16,6 +16,7 @@ import pandas as pd
 import numpy as np
 
 from .get_hru_info import get_hru_info
+from .output_catalogue import normalize_outputs, output_columns, print_frequency
 
 
 PACKAGE_DATA = Path(__file__).resolve().parent.parent / "data"
@@ -387,43 +388,84 @@ def get_number_output_var(output_extraction: pd.DataFrame) -> dict:
     """Count classic-SWAT extracted series and flag custom-reader outputs."""
     count, flags = 0, []
     supported = {"output.rch", "output.hru", "output.sub", "output.rsv"}
-    for row in output_extraction.itertuples(index=False, name=None):
-        kind = str(row[0])
+    for kind, column, location in normalize_outputs(output_extraction).itertuples(index=False, name=None):
         if kind == "watout.dat":
-            n = len(str(row[2]).split(","))
+            n = len(column.split(","))
             flags.extend([False] * n); count += n
         elif kind in supported:
-            cols = str(row[2]).strip()
-            reaches = str(row[3]).strip()
+            cols = column.strip()
+            reaches = location.strip()
             if cols and reaches:
                 n = sum(map(len, get_rch_number(reaches)))
                 flags.extend([False] * n); count += n
         elif kind == "userReadSwatOutput":
-            n = int(row[2]); flags.extend([True] * n); count += n
+            n = int(column); flags.extend([True] * n); count += n
         else:
             raise ValueError(f"Unsupported classic SWAT output type: {kind}")
     return {"n_output_var": count, "user_read_swat_output": flags}
 
 
-def read_swat_table(path: str | Path, *, skip_rows: int = 9) -> pd.DataFrame:
+def read_swat_table(path: str | Path, *, skip_rows: int = 9,
+                    time_step: int | None = None) -> pd.DataFrame:
     """Read classic SWAT whitespace output tables, retaining numeric columns."""
     path = Path(path)
-    return pd.read_csv(path, sep=r"\s+", header=None, skiprows=skip_rows, engine="python")
+    separator = r"\s+"
+    # BIGSUB and HRU use adjacent i4,e10.5 fields. A full-width area
+    # starts with a decimal point immediately after the day/month.
+    boundary = {"output.sub": 25, "output.hru": 34}.get(path.name.lower())
+    if boundary:
+        separator += rf"|(?<=^.{{{boundary}}})(?=\.\d{{5}}[Ee][+-]\d{{2}})"
+    # writea prints four-digit years; writeaa prints years averaged as f4.1/f5.1.
+    # Keep the decimal point: a final "8.0" is not month 8.
+    period = 5 if path.suffix.lower() == ".hru" else 3
+    summaries = time_step in (0, 2) and path.suffix.lower() in {".rch", ".sub", ".hru"}
+    frame = pd.read_csv(path, sep=separator, header=None, skiprows=skip_rows, engine="python",
+                        dtype={period: str} if summaries else None)
+    if summaries:
+        tokens = frame.iloc[:, period]
+        annual = tokens.str.fullmatch(r"\d{4}", na=False)
+        monthly = tokens.str.fullmatch(r"0?[1-9]|1[0-2]", na=False)
+        average = tokens.str.fullmatch(r"\d*\.\d+", na=False)
+        if not (annual | monthly | average).all():
+            raise ValueError(f"Unrecognized SWAT reporting period in {path}")
+        frame = frame.loc[monthly if time_step == 0 else annual].reset_index(drop=True)
+    return frame
 
 
-def read_watout_file(path: str | Path, columns: Sequence[int], start: date,
+def _selected_table(path, columns, skip_rows, time_step=None):
+    frame = read_swat_table(path, skip_rows=skip_rows, time_step=time_step)
+    names = [str(column).strip().lower() for column in columns]
+    if any(not name.isdecimal() for name in names):
+        headers = output_columns(Path(path))
+        if len(headers) != frame.shape[1]:
+            raise ValueError(f"{path}: expected {len(headers)} fields from the lookup table "
+                             f"and file.cio, found {frame.shape[1]}")
+        frame.columns = headers
+        for name in names:
+            if not name.isdecimal() and (not name or headers.count(name) != 1):
+                raise ValueError(f"{name!r} missing or ambiguous in {Path(path).name}; check file.cio")
+    return frame, names
+
+
+def _series(frame: pd.DataFrame, name: str) -> pd.Series:
+    # Only legacy configurations request positional columns.
+    values = frame.iloc[:, int(name) - 1] if name.isdecimal() else frame[name]
+    return values.reset_index(drop=True)
+
+
+def read_watout_file(path: str | Path, columns: Sequence[int | str], start: date,
                      end: date, *, skip_rows: int = 6) -> list[pd.Series]:
-    """Read selected one-based columns of daily watout.dat for an inclusive date range."""
-    frame = read_swat_table(path, skip_rows=skip_rows)
+    """Read named or legacy one-based fields of daily watout.dat."""
+    frame, names = _selected_table(path, columns, skip_rows)
     dates = pd.date_range(start, end, freq="D")
     if len(frame) == len(dates) + (date.fromisoformat(str(start)).timetuple().tm_yday - 1):
         frame = frame.iloc[-len(dates):]
     if len(frame) != len(dates):
         raise ValueError(f"watout rows ({len(frame)}) do not align with {len(dates)} requested days")
-    return [frame.iloc[:, int(col) - 1].reset_index(drop=True) for col in columns]
+    return [_series(frame, name) for name in names]
 
 
-def read_output_file(path: str | Path, columns: Sequence[int], unit_groups: Sequence[Sequence[int]],
+def read_output_file(path: str | Path, columns: Sequence[int | str], unit_groups: Sequence[Sequence[int]],
                      *, simulation_time: dict | None = None,
                      from_to_date: tuple[date, date] | None = None,
                      skip_rows: int = 9) -> list[pd.Series]:
@@ -431,9 +473,11 @@ def read_output_file(path: str | Path, columns: Sequence[int], unit_groups: Sequ
 
     SWAT output is time-major with units in fixed order; ``unit_groups`` holds
     one-based IDs per requested variable, matching R-SWAT's extraction table.
-    Annual and whole-run summary rows should be removed by caller as needed.
+    With simulation timing, exclude summaries outside the requested frequency.
     """
-    frame = read_swat_table(path, skip_rows=skip_rows)
+    step = (int(simulation_time["time_step_code"]) if simulation_time is not None
+            else print_frequency(Path(path)))
+    frame, names = _selected_table(path, columns, skip_rows, step)
     unit_ids = pd.to_numeric(frame.iloc[:, 1], errors="raise")
     available_units = set(unit_ids.astype(int))
     n_units = len(available_units)
@@ -481,13 +525,13 @@ def read_output_file(path: str | Path, columns: Sequence[int], unit_groups: Sequ
         last = dates.get_loc(requested_end)
         frame = frame.iloc[first * n_units:(last + 1) * n_units].reset_index(drop=True)
     result = []
-    for column, units in zip(columns, unit_groups):
+    for column, units in zip(names, unit_groups):
         for unit in units:
             # Selected HRU output can contain IDs such as 1 and 20, not 1..N.
             selected = frame.loc[pd.to_numeric(frame.iloc[:, 1]) == int(unit)]
             if len(selected) != len(frame) // n_units:
                 raise ValueError(f"Unit {unit} has an incomplete time series in {path}")
-            result.append(selected.iloc[:, int(column) - 1].reset_index(drop=True))
+            result.append(_series(selected, column))
     return result
 
 
@@ -607,8 +651,9 @@ def prepare_observed_data(files: Sequence[str | Path], expected_count: int | Non
     for i, filename in enumerate(ordered, 1):
         expected = Path(filename).name
         match = re.fullmatch(r"obs_var_(\d+)\.csv", expected, re.IGNORECASE)
-        if match is None or (expected_count is not None and int(match.group(1)) != i):
-            message = f"Expected obs_var_{i}.csv; got {expected}"
+        named = re.fullmatch(r"[a-z0-9_]+_(?:\d+|outlet)\.csv", expected, re.IGNORECASE)
+        if not named or (match and expected_count is not None and int(match.group(1)) != i):
+            message = f"Expected column_name_location.csv; got {expected}"
             break
         source = pd.read_csv(filename, sep=None, engine="python", dtype=str,
                              keep_default_na=False)

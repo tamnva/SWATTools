@@ -10,7 +10,9 @@ from uuid import uuid4
 import pandas as pd
 import numpy as np
 
+from .selection_json import selection_json
 from .observed_file_names import observed_file_names
+from .output_catalogue import LOCATIONS, normalize_outputs, variable_name
 from .objectives import OBJECTIVE_FUNCTIONS, calculate_performance_table
 from SWATTools.config import read_config, rebase_setup_paths
 
@@ -54,9 +56,9 @@ def run_manual_swat(
     for item, path in zip(variables.itertuples(index=False, name=None),
                           manifest["output_files"], strict=True):
         number, filename, column, unit, observed_name = item
-        label = f"{number}. {filename} | column {column}"
+        label = f"{number}. {variable_name(filename, column)} | {filename}"
         if pd.notna(unit):
-            label += f" | unit {unit:g}"
+            label += f" | {LOCATIONS.get(filename, 'location')} {unit:g}"
         series.append({"label": label, "observed_key": Path(observed_name).stem,
                        "data": pd.read_csv(path, parse_dates=["date"])})
     return {"manifest": manifest, "series": series, "outputs": outputs.copy(),
@@ -76,8 +78,8 @@ def _run_calibration_ensemble(
     if work == source or work.is_relative_to(source):
         raise ValueError("Working folder must be outside the source TxtInOut model")
     work.mkdir(parents=True)
-    selection.to_csv(work / "parameter_selection.csv", index=False)
-    outputs.to_csv(work / "output_extraction.csv", index=False)
+    (work / "parameter_selection.json").write_text(selection_json(selection), encoding="utf-8")
+    (work / "output_extraction.json").write_text(selection_json(normalize_outputs(outputs)), encoding="utf-8")
     if parameter_csv is None:
         input_parameters = {"random_LHS": {"n_parameter_sets": count, "seed": seed}}
     else:
@@ -88,8 +90,8 @@ def _run_calibration_ensemble(
         "parameter_metadata": str(Path(metadata).expanduser().resolve()),
         "output_dir": str(work / "results"), "n_workers": workers,
         "input_parameters": input_parameters,
-        "parameter_selection": "parameter_selection.csv",
-        "output_extraction": "output_extraction.csv",
+        "parameter_selection": "parameter_selection.json",
+        "output_extraction": "output_extraction.json",
     }
     if constituent_processes is not None:
         config["constituent_processes"] = constituent_processes
@@ -118,8 +120,8 @@ def run_automatic_swat(
 ) -> dict:
     """Run and score an ensemble using a snapshot of the calibration inputs."""
     variables = observed_file_names(outputs)
-    expected = {Path(name).stem for name in variables["Observed file name"]}
-    if not observations or not observations.keys() <= expected:
+    expected = [Path(name).stem for name in variables["Observed file name"]]
+    if not observations or any(expected.count(stem) != 1 for stem in observations):
         raise ValueError("Load matching observed data in step 4 before running calibration.")
     manifest = _run_calibration_ensemble(
         model_dir, executable, metadata, working_folder, selection, outputs, run_directory,

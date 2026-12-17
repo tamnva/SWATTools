@@ -25,6 +25,7 @@ def run_manual_swat(
     outputs: pd.DataFrame,
     *,
     run_directory: str | Path | None = None,
+    constituent_processes: bool | None = None,
 ) -> dict:
     """Run exactly the supplied slider values, without sampling or source edits."""
     names = selection["Parameter"].astype(str).str.strip().tolist()
@@ -45,7 +46,7 @@ def run_manual_swat(
     ).to_csv(index=False).encode("utf-8")
     manifest = _run_calibration_ensemble(
         model_dir, executable, metadata, working_folder, selection, outputs, work,
-        parameter_csv=parameter_csv,
+        parameter_csv=parameter_csv, constituent_processes=constituent_processes,
     )
     if len(manifest["output_files"]) != len(variables):
         raise RuntimeError("Extracted series do not match the selected outputs")
@@ -66,6 +67,7 @@ def _run_calibration_ensemble(
     model_dir, executable, metadata, working_folder, selection, outputs, work: Path,
     *, parameter_csv: bytes | None, count: int = 1, seed: int | None = None,
     workers: int = 1,
+    constituent_processes: bool | None = None,
 ) -> dict:
     """Snapshot GUI inputs and run them through the existing configuration API."""
     from .config import run_swat_from_config
@@ -89,6 +91,8 @@ def _run_calibration_ensemble(
         "parameter_selection": "parameter_selection.csv",
         "output_extraction": "output_extraction.csv",
     }
+    if constituent_processes is not None:
+        config["constituent_processes"] = constituent_processes
     document = {"model_run": config}
     # A regenerated model may have its own weather years and setup settings.
     # Prefer the configuration beside the selected model over the parent project.

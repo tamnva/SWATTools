@@ -662,6 +662,14 @@ def render_calibration_content() -> None:
             with parameter_column:
                 st.markdown("#### Parameter values")
                 _render_manual_parameter_sliders(st)
+                nutrients = st.checkbox(
+                    "Run nutrient processes",
+                    value=st.session_state.get("calibration_nutrients", True),
+                    key="calibration_run_nutrients",
+                    disabled=background_job_running(),
+                    help="Uncheck to disable nutrient and other constituent processes in this run's TxtInOut copy.",
+                )
+                st.session_state["calibration_nutrients"] = nutrients
                 if st.button("Run SWAT", key="calibration_run_manual",
                              type="primary", disabled=background_job_running()):
                     try:
@@ -677,7 +685,8 @@ def render_calibration_content() -> None:
                             _parameter_table().copy(),
                             dict(st.session_state.get("calibration_manual_values", {})),
                             _output_table().copy(),
-                            function_kwargs={"run_directory": str(run_folder)},
+                            function_kwargs={"run_directory": str(run_folder),
+                                             "constituent_processes": nutrients},
                         )
                         if started:
                             st.session_state.setdefault("calibration_session_runs", []).append(str(run_folder))

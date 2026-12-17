@@ -135,7 +135,7 @@ def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
     config = _load_run_config(config_file)
     fields = {"model_dir", "swat_executable", "output_dir", "input_parameters",
               "n_workers", "timeout_seconds", "parameter_selection", "parameter_metadata",
-              "parameters", "output_extraction", "save_snapshots", "_comments"}
+              "parameters", "output_extraction", "save_snapshots", "constituent_processes", "_comments"}
     if not isinstance(config, dict) or set(config) - fields:
         raise ValueError(f"Configuration must be an object with keys from {sorted(fields)}")
 
@@ -181,6 +181,9 @@ def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
     requested_workers = positive_integer("n_workers", 1)
     timeout = positive_integer("timeout_seconds", 3600)
     snapshots = config.get("save_snapshots", False)
+    constituents = config.get("constituent_processes")
+    if "constituent_processes" in config and type(constituents) is not bool:
+        raise ValueError("constituent_processes must be true or false")
     if type(snapshots) is not bool:
         raise ValueError("save_snapshots must be true or false")
     source = path("model_dir")
@@ -229,6 +232,13 @@ def run_swat_from_config(config_file: str | Path = DEFAULT_RUN_CONFIG) -> dict:
     def run_worker(number):
         model = work / f"TxtInOut_{number}"
         shutil.copytree(source, model)
+        # SWAT defaults to full processing without a control file. Preserve
+        # the source setting when the caller supplied no override.
+        control = model / "process_control.cfg"
+        if constituents is True:
+            control.unlink(missing_ok=True)
+        elif constituents is False:
+            control.write_text("constituent_processes = false\n", encoding="ascii")
         batch = samples.iloc[number - 1::workers]
         return run_swat_sequential(
             work, executable, plan, batch, extraction, timing, period,

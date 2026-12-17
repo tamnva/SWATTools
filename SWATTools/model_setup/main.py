@@ -40,7 +40,7 @@ def crop_dem_to_aoi(
     latitude_min_max: tuple[float, float],
     longitude_min_max: tuple[float, float],
 ) -> Path:
-    """Crop a projected DEM to the configured WGS84 AOI bounding box."""
+    """Crop to the overlap with the requested bounds, or use the DEM if disjoint."""
     with rasterio.open(dem) as source:
         if source.count != 1 or source.crs is None or source.crs.is_geographic:
             raise ValueError("DEM must be a single-band raster in a projected CRS")
@@ -51,10 +51,18 @@ def crop_dem_to_aoi(
             longitude_min_max[1], latitude_min_max[1],
         )
         project = Transformer.from_crs("EPSG:4326", source.crs, always_xy=True)
-        projected_aoi = transform_geometry(project.transform, aoi_wgs84)
-        pixels, transform = mask_raster(
-            source, [mapping(projected_aoi)], crop=True, indexes=1, filled=False,
-        )
+        geographic = Transformer.from_crs(source.crs, "EPSG:4326", always_xy=True)
+        dem_bounds = geographic.transform_bounds(*source.bounds, densify_pts=21)
+        clipped = aoi_wgs84.intersection(box(*dem_bounds))
+        # The geographic envelope can include corners outside the projected raster.
+        projected_aoi = transform_geometry(project.transform, clipped).intersection(box(*source.bounds))
+        if projected_aoi.area > 0:
+            pixels, transform = mask_raster(
+                source, [mapping(projected_aoi)], crop=True, indexes=1, filled=False,
+            )
+        else:
+            pixels = source.read(1, masked=True)
+            transform = source.transform
         pixels = np.ma.asarray(pixels).astype("float32").filled(np.nan)
         if not np.isfinite(pixels).any():
             raise ValueError("Configured latitude/longitude AOI contains no valid DEM cells")

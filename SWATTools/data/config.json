@@ -48,7 +48,7 @@
   },
   "find_behavioral_simulation": {
     "manifest_file": "../../swat-output/behavioral_example_8f513f5875ad/ensemble/run_manifest.json",
-    "observed_files": ["../../tests/obs_var_3.csv"],
+    "observed_files": ["../../tests/flow_cms_outlet.csv"],
     "variables": [3],
     "metric": "nse",
     "threshold": 0.25,

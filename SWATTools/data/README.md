@@ -5,7 +5,7 @@ Created by **Tam Nguyen and Codex**.
 This package prepares SWAT hydrological model inputs using:
 
 - DEM: [HydroSHEDS v1.1](https://www.hydrosheds.org/).
-- Soil: [SWAT EA soil data](https://swat.tamu.edu/media/116408/ea_soil.zip).
+- Soil: [BUEK1000](https://download.bgr.de/bgr/Boden/BUEK1000DE/shp/buek1000de_v21.zip).
 - Land use: [CORINE Land Cover 2018](https://land.copernicus.eu/en/products/corine-land-cover/clc2018).
 - Weather: [DWD HYRAS](https://opendata.dwd.de/climate_environment/CDC/grids_germany/daily/hyras_de/precipitation/).
 - obs_var_1: CAMELS-DE (Basin_id: DEE10720)

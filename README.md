@@ -63,7 +63,7 @@ require a rebuild to take effect in an executable.
 | Input | Source |
 | --- | --- |
 | DEM | [HydroSHEDS v1.1](https://www.hydrosheds.org/) |
-| Soil map | [SWAT EA soil data (`ea_soil`)](https://swat.tamu.edu/media/116408/ea_soil.zip) |
+| Soil map | [BÜK1000 V2.1](https://download.bgr.de/bgr/Boden/BUEK1000DE/shp/buek1000de_v21.zip) |
 | Land use | [CORINE Land Cover 2018](https://land.copernicus.eu/en/products/corine-land-cover/clc2018) |
 | Weather | [DWD HYRAS](https://opendata.dwd.de/climate_environment/CDC/grids_germany/daily/hyras_de/) |
 

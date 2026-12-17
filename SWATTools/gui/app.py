@@ -296,6 +296,8 @@ def main() -> None:
             soil_name = Path(st.session_state["soil_path"]).name
             st.caption(f"File name: {soil_name or '(not selected)'}")
         soil_text = st.session_state["soil_path"]
+        if Path(soil_text).expanduser().resolve() == (DEM_LANDUSE_SOIL / "soil.tif").resolve():
+            st.caption("Soil map from BÜK1000 (BGR, Germany).")
         if not use_default_data:
             if st.button("Select land-use lookup CSV", type="primary", help=st.session_state["landuse_lookup"]):
                 selected = choose_path(

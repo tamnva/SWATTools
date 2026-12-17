@@ -85,7 +85,7 @@ def render_about() -> None:
 | --- | --- |
 | Original model & source code | [SWAT 2012 and the SWAT development team](https://swat.tamu.edu/software/swat/) |
 | SWAT reference database | [QSWAT / SWAT Editor reference resources](https://swat.tamu.edu/software/swat/qswat/); used through the bundled QSWATRef2012 SQLite database |
-| Soil | [Europe/Asia soil dataset distributed by the official SWAT website](https://swat.tamu.edu/data/), based on FAO soil data |
+| Soil | Soil map from [BÜK1000 V2.1 (BGR, Germany)](https://download.bgr.de/bgr/Boden/BUEK1000DE/shp/buek1000de_v21.zip); derived SWAT soil parameters and matching lookup. Datenquelle: BÜK1000 V2.1, © BGR, Hannover, 2013. |
 | Elevation | [HydroSHEDS v1.1](https://www.hydrosheds.org/) |
 | Land cover | [CORINE Land Cover 2018 · Copernicus Land Monitoring Service](https://land.copernicus.eu/en/products/corine-land-cover/clc2018) |
 | Weather | [DWD HYRAS · German Weather Service](https://opendata.dwd.de/climate_environment/CDC/grids_germany/daily/hyras_de/) |

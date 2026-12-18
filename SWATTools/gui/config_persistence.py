@@ -117,7 +117,7 @@ def save_gui_config(
         )
     run.update(model_dir=str((output_root / "TxtInOut").resolve()),
                parameter_metadata=str(Path(session_state.get("calibration_parameter_file")
-                                           or DATA / "swatParam.csv").resolve()))
+                                           or DATA / "default_swat_parameters.csv").resolve()))
     run.pop("swat_executable", None)
     run.pop("evaluation_start", None)
     run.pop("evaluation_end", None)
@@ -133,6 +133,11 @@ def save_gui_config(
                 run.pop("parameters", None)
             run[key] = str((output_root / filename).resolve())
     behavioral = document.get("find_behavioral_simulation")
+    if template.resolve() == PACKAGE_CONFIG.resolve():
+        # A new GUI project must not write to or evaluate the packaged example run.
+        run["output_dir"] = str((output_root / "ensemble").resolve())
+        if isinstance(behavioral, dict):
+            behavioral["manifest_file"] = str((output_root / "ensemble/run_manifest.json").resolve())
     if isinstance(behavioral, dict):
         # Preserve references when the GUI copies a template to a new directory.
         if isinstance(behavioral.get("manifest_file"), str) and behavioral["manifest_file"].strip():

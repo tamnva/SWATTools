@@ -96,9 +96,9 @@ Launch the GUI with:
 streamlit run SWATTools/gui/app.py
 ```
 
-To run the configuration workflow, edit [`SWATTools/data/config.json`](SWATTools/data/config.json), then run:
+Run the bundled [example configuration](SWATTools/data/user_config.json) from the repository root in the order below.
 
-These three functions use the same `config.json`, but each reads a different section:
+These three functions use the same `user_config.json`, but each reads a different section:
 
 | Function | Config section | What it does |
 | --- | --- | --- |
@@ -107,11 +107,18 @@ These three functions use the same `config.json`, but each reads a different sec
 | [`find_behavioral_simulations_from_config`](SWATTools/run_model/behavioral.py#L20) | `find_behavioral_simulation` | Analyzes a completed run and returns the flagged performance table and the 2.5th percentile, best-run, and 97.5th percentile time series. |
 
 ```powershell
-swat-setup --config SWATTools/data/config.json --output <prepared-model-folder>
-swat-run --config SWATTools/data/config.json
-python -c "from SWATTools.run_model import find_behavioral_simulations_from_config; performance, series = find_behavioral_simulations_from_config('SWATTools/data/config.json')"
+swat-setup --config SWATTools/data/user_config.json
+swat-run --config SWATTools/data/user_config.json
+python -c "from SWATTools.run_model import find_behavioral_simulations_from_config; performance, series = find_behavioral_simulations_from_config('SWATTools/data/user_config.json')"
 ```
 
-The first command prepares the model; set `model_run.model_dir` to that output
-folder before running the parameter sets. The third command finds behavioral
-simulations from `find_behavioral_simulation`.
+The example prepares `swat-output/example_setup/TxtInOut` and writes the ensemble
+to `swat-output/example_run`. For another run, choose fresh directories and update
+`model_setup.optional.output`, `model_run.model_dir`, `model_run.output_dir` and
+`find_behavioral_simulation.manifest_file` together. Paths are relative to the config.
+
+SWAT skips 2009 as warm-up. Both outlet and reach 1 flows are extracted daily
+for 2010–2020 (`date,value,parameterset`). Only outlet flow (variable 1, m³/s)
+is scored against [observations](SWATTools/data/flow_cms_outlet.csv)
+(`date,value,calibration_or_validation`). The two example samples need not meet
+the calibration NSE threshold; in that case the behavioral series is empty.

@@ -44,7 +44,7 @@ def _read_parameter_selection(config: dict, resolve_path) -> pd.DataFrame:
         if selection.empty:
             selection = pd.DataFrame(columns=columns)
     else:
-        selection = read_selection(resolve_path("parameter_selection", DATA / "selected_parameter_ranges.json"))
+        selection = read_selection(resolve_path("parameter_selection", DATA / "user_parameters.json"))
         if selection.empty and not len(selection.columns):
             selection = pd.DataFrame(columns=columns)
     if set(selection.columns) != set(columns):
@@ -102,7 +102,7 @@ def _read_output_extraction(config: dict, resolve_path) -> pd.DataFrame:
     if isinstance(config.get("output_extraction"), list):
         extraction = pd.DataFrame(config["output_extraction"])
     else:
-        extraction = read_selection(resolve_path("output_extraction", DATA / "default_outputs.json"))
+        extraction = read_selection(resolve_path("output_extraction", DATA / "user_outputs.json"))
     extraction = normalize_outputs(extraction)
     if extraction.empty:
         raise ValueError("output_extraction needs at least one row")

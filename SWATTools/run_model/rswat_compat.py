@@ -20,7 +20,7 @@ from .output_catalogue import normalize_outputs, output_columns, print_frequency
 
 
 PACKAGE_DATA = Path(__file__).resolve().parent.parent / "data"
-DEFAULT_SWAT_PARAM = PACKAGE_DATA / "swatParam.csv"
+DEFAULT_SWAT_PARAM = PACKAGE_DATA / "default_swat_parameters.csv"
 
 
 def get_info_hru_header(header: str) -> dict[str, int | str]:

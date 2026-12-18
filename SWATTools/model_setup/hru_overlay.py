@@ -126,9 +126,9 @@ def create_hru_overlay(dem: Path, subbasins: Path, landuse: Path, soil: Path,
     hru[included] = inverse + 1
     area_per_cell_ha = dx * dy / 10_000
     basin_counts = dict(zip(*np.unique(sub[basin], return_counts=True)))
-    land_names = read_lookup(landuse_lookup or landuse.parent / "landuse_lookup.csv",
+    land_names = read_lookup(landuse_lookup or landuse.parent / "user_landuse_lookup.csv",
                              "LANDUSE_ID", "SWAT_CODE")
-    soil_names = read_lookup(soil_lookup or soil.parent / "soil_lookup.csv",
+    soil_names = read_lookup(soil_lookup or soil.parent / "user_soil_lookup.csv",
                              "SOIL_ID", "SNAM")
     rows = []
     for index, (basin_id, land_id, soil_id, slope_id) in enumerate(combinations, 1):

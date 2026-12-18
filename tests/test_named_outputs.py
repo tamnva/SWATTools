@@ -17,7 +17,7 @@ from SWATTools.run_model.observed_file_names import observed_file_names
 from SWATTools.run_model.rswat_compat import get_number_output_var, read_output_file, read_watout_file
 
 
-@pytest.mark.parametrize("filename", ["default_outputs.json", "selected_parameter_ranges.json"])
+@pytest.mark.parametrize("filename", ["user_outputs.json", "user_parameters.json"])
 def test_json_selection_roundtrip(tmp_path, filename):
     table = read_selection(CATALOGUE.with_name(filename))
     path = tmp_path / filename
@@ -30,13 +30,22 @@ def test_json_selection_roundtrip(tmp_path, filename):
         assert all(isinstance(row["Min"], (int, float)) for row in rows)
 
 
+def test_inline_and_file_output_locations_match(tmp_path):
+    rows = json.loads(CATALOGUE.with_name("user_outputs.json").read_text())
+    rows.append({"output_file": "output.sub", "column_name": "et_mm", "location": [1, 2]})
+    path = tmp_path / "outputs.json"
+    path.write_text(json.dumps(rows))
+    inline = _read_output_extraction({"output_extraction": rows}, None)
+    pd.testing.assert_frame_equal(inline, read_selection(path))
+    assert inline.location.tolist() == ["", "1", "1,2"]
+
+
 def test_three_column_defaults_and_legacy_import():
-    defaults = read_selection(CATALOGUE.with_name("default_outputs.json"))
+    defaults = read_selection(CATALOGUE.with_name("user_outputs.json"))
     assert defaults.columns.tolist() == ["output_file", "column_name", "location"]
-    assert get_number_output_var(defaults)["n_output_var"] == len(observed_file_names(defaults)) == 7
+    assert get_number_output_var(defaults)["n_output_var"] == len(observed_file_names(defaults)) == 2
     assert observed_file_names(defaults)["Observed file name"].tolist() == [
-        "flow_cms_outlet.csv", "flow_out_cms_1.csv", "evap_cms_1.csv", "evap_cms_2.csv",
-        "pet_mm_1.csv", "et_mm_1.csv", "et_mm_2.csv",
+        "flow_cms_outlet.csv", "flow_out_cms_1.csv",
     ]
     legacy = [{"FileType": "output.rch", "FileName": "output.rch", "Column": "7,8", "Reach": "1*1,2"}]
     converted = _read_output_extraction({"output_extraction": legacy}, None)

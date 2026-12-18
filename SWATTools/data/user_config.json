@@ -3,8 +3,8 @@
     "dem": "dem_landuse_soil/dem.tif",
     "landuse": "dem_landuse_soil/landuse.tif",
     "soil": "dem_landuse_soil/soil.tif",
-    "landuse_lookup": "dem_landuse_soil/landuse_lookup.csv",
-    "soil_lookup": "dem_landuse_soil/soil_lookup.csv",
+    "landuse_lookup": "dem_landuse_soil/user_landuse_lookup.csv",
+    "soil_lookup": "dem_landuse_soil/user_soil_lookup.csv",
     "qswat_database": "QSWATRef2012.sqlite",
     "climate_data_dir": "metero_data",
     "latitude_min_max": [51.6, 51.9],
@@ -21,18 +21,18 @@
       "slope_threshold_percent": 10.0
     },
     "optional": {
-      "output": null,
+      "output": "../../swat-output/example_setup",
       "weather": {
         "use_hyras": true,
-        "start_year": 2010,
-        "end_year": 2020
+        "start_year": 2024,
+        "end_year": 2026
       }
     }
   },
 
   "model_run": {
-    "model_dir": "../../tests/TxtInOut",
-    "output_dir": null,
+    "model_dir": "../../swat-output/example_setup/TxtInOut",
+    "output_dir": "../../swat-output/example_run",
     "input_parameters": {
       "random_LHS": {
         "n_parameter_sets": 2,
@@ -41,15 +41,15 @@
     },
     "n_workers": 2,
     "timeout_seconds": 3600,
-    "parameter_selection": "selected_parameter_ranges.json",
-    "parameter_metadata": "swatParam.csv",
-    "output_extraction": "default_outputs.json",
+    "parameter_selection": "user_parameters.json",
+    "parameter_metadata": "default_swat_parameters.csv",
+    "output_extraction": "user_outputs.json",
     "save_snapshots": false
   },
   "find_behavioral_simulation": {
-    "manifest_file": "../../swat-output/behavioral_example_8f513f5875ad/ensemble/run_manifest.json",
-    "observed_files": ["../../tests/flow_cms_outlet.csv"],
-    "variables": [3],
+    "manifest_file": "../../swat-output/example_run/run_manifest.json",
+    "observed_files": ["flow_cms_outlet.csv"],
+    "variables": [1],
     "metric": "nse",
     "threshold": 0.25,
     "period": "calibration"

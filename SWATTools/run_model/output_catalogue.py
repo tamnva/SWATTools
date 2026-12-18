@@ -24,12 +24,16 @@ def normalize_outputs(table: pd.DataFrame) -> pd.DataFrame:
             "FileName": "output_file", "Column": "column_name", "Reach": "location"})
     if set(table.columns) != set(SELECTION_COLUMNS) or len(table.columns) != 3:
         raise ValueError("Expected output_file, column_name, location")
-    table = table[SELECTION_COLUMNS].fillna("").astype(str)
+    table = table[SELECTION_COLUMNS].fillna("")
+    table["location"] = table["location"].map(
+        lambda value: ",".join(map(str, value)) if isinstance(value, list) else value
+    )
+    table = table.astype(str)
     return table.loc[~table.eq("").all(axis=1)].reset_index(drop=True)
 
 
 LOCATIONS = {"output.rch": "reach", "output.sub": "subbasin", "output.hru": "hru"}
-CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "output_variables.csv"
+CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "default_swat_outputs.csv"
 
 
 @dataclass(frozen=True)

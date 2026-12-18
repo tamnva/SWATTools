@@ -1,0 +1,14 @@
+[
+  {
+    "output_file": "watout.dat",
+    "column_name": "flow_cms",
+    "location": []
+  },
+  {
+    "output_file": "output.rch",
+    "column_name": "flow_out_cms",
+    "location": [
+      1
+    ]
+  }
+]

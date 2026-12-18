@@ -14,7 +14,7 @@ The packaged inputs currently cover **Germany only**, so the default setup is re
 
 The app currently supports hydrological setup. Reservoir settings and crop management are not yet incorporated.
 
-Edit [config.json](./config.json) to select inputs. Its `model_setup` section
+Edit [user_config.json](./user_config.json) to select inputs. Its `model_setup` section
 controls GIS/weather and input generation; `model_run` controls parameter sets,
 parallel workers and output extraction. `calibration` is reserved for the future
 automatic workflow. Full-line `//` comments explain settings. Both commands use

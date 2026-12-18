@@ -14,9 +14,30 @@ The packaged inputs currently cover **Germany only**, so the default setup is re
 
 The app currently supports hydrological setup. Reservoir settings and crop management are not yet incorporated.
 
-Edit [user_config.json](./user_config.json) to select inputs. Its `model_setup` section
+Edit [user_config.json](./user_data/user_config.json) to select inputs. Its `model_setup` section
 controls GIS/weather and input generation; `model_run` controls parameter sets,
 parallel workers and output extraction. `calibration` is reserved for the future
 automatic workflow. Full-line `//` comments explain settings. Both commands use
 this file and validate only their own section. The GUI saves the same sections
 to a `config.json` in each output/run folder, preserving other sections.
+
+## Observed data CSV
+
+Use the filename shown under **Calibration → Select observed data → Show accepted file names**.
+Dates use `YYYY-MM-DD`. Leave `value` blank for a missing measurement, not a zero.
+Leave `calibration_or_validation` blank to exclude the row from both periods.
+Keep both commas even when a field is blank.
+
+```csv
+date,value,calibration_or_validation
+2026-06-26,0.118,calibration
+2026-06-27,,calibration
+2026-06-28,0.121,
+2026-06-29,0.123,calibration
+2026-06-30,0.125,calibration
+2026-07-01,0.132,validation
+2026-07-02,,validation
+2026-07-03,0.128,
+2026-07-04,,
+2026-07-05,0.130,validation
+```

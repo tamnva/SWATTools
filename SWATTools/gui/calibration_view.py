@@ -705,6 +705,25 @@ def render_calibration_content() -> None:
                 st.dataframe(observed_file_names(_output_table()), hide_index=True, width="stretch")
             except (ValueError, KeyError) as error:
                 st.error(f"Check Model outputs: {error}")
+            st.caption("Observed data template (CSV)")
+            st.code(
+                "date,value,calibration_or_validation\n"
+                "2026-06-26,0.118,calibration\n"
+                "2026-06-27,,calibration\n"
+                "2026-06-28,0.121,\n"
+                "2026-06-29,0.123,calibration\n"
+                "2026-06-30,0.125,calibration\n"
+                "2026-07-01,0.132,validation\n"
+                "2026-07-02,,validation\n"
+                "2026-07-03,0.128,\n"
+                "2026-07-04,,\n"
+                "2026-07-05,0.130,validation",
+                language=None,
+            )
+            st.caption(
+                "Leave value blank for a missing measurement (not zero). Leave "
+                "calibration_or_validation blank to exclude the row from both periods."
+            )
         else:
             st.info("Click Show accepted file names in the sidebar to view the required observed files.")
         if error := st.session_state.get("calibration_observed_error"):

@@ -74,7 +74,7 @@ def initialize_calibration_defaults(
     )
     _sync_default_path(
         "calibration_parameter_file", "_calibration_parameter_file_default",
-        DATA / "default_swat_parameters.csv",
+        DATA / "default_data" / "default_swat_parameters.csv",
     )
 
 
@@ -120,7 +120,7 @@ CALIBRATION_STEPS = (
 
 def _output_table() -> pd.DataFrame:
     if "calibration_outputs" not in st.session_state:
-        st.session_state["calibration_outputs"] = read_selection(DATA / "user_outputs.json")
+        st.session_state["calibration_outputs"] = read_selection(DATA / "user_data" / "user_outputs.json")
         st.session_state["calibration_outputs_revision"] = 0
     if "FileType" in st.session_state["calibration_outputs"]:
         st.session_state["calibration_outputs"] = normalize_outputs(st.session_state["calibration_outputs"])
@@ -536,7 +536,7 @@ def render_calibration_outputs() -> None:
 def _parameter_table() -> pd.DataFrame:
     """Keep selected ranges independent of the editor's widget lifecycle."""
     if "calibration_ranges" not in st.session_state:
-        st.session_state["calibration_ranges"] = read_selection(DATA / "user_parameters.json")
+        st.session_state["calibration_ranges"] = read_selection(DATA / "user_data" / "user_parameters.json")
         st.session_state["calibration_ranges_revision"] = 0
     return st.session_state["calibration_ranges"]
 

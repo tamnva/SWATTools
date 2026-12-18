@@ -19,7 +19,7 @@ from .get_hru_info import get_hru_info
 from .output_catalogue import normalize_outputs, output_columns, print_frequency
 
 
-PACKAGE_DATA = Path(__file__).resolve().parent.parent / "data"
+PACKAGE_DATA = Path(__file__).resolve().parent.parent / "data" / "default_data"
 DEFAULT_SWAT_PARAM = PACKAGE_DATA / "default_swat_parameters.csv"
 
 

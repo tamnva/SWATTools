@@ -33,7 +33,7 @@ def normalize_outputs(table: pd.DataFrame) -> pd.DataFrame:
 
 
 LOCATIONS = {"output.rch": "reach", "output.sub": "subbasin", "output.hru": "hru"}
-CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "default_swat_outputs.csv"
+CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "default_data" / "default_swat_outputs.csv"
 
 
 @dataclass(frozen=True)

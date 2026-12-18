@@ -16,10 +16,12 @@ from SWATTools.run_model.config import _read_output_extraction, run_swat_from_co
 from SWATTools.run_model.observed_file_names import observed_file_names
 from SWATTools.run_model.rswat_compat import get_number_output_var, read_output_file, read_watout_file
 
+USER_DATA = CATALOGUE.parent.parent / "user_data"
+
 
 @pytest.mark.parametrize("filename", ["user_outputs.json", "user_parameters.json"])
 def test_json_selection_roundtrip(tmp_path, filename):
-    table = read_selection(CATALOGUE.with_name(filename))
+    table = read_selection(USER_DATA / filename)
     path = tmp_path / filename
     path.write_text(selection_json(table), encoding="utf-8")
     pd.testing.assert_frame_equal(read_selection(path), table)
@@ -31,7 +33,7 @@ def test_json_selection_roundtrip(tmp_path, filename):
 
 
 def test_inline_and_file_output_locations_match(tmp_path):
-    rows = json.loads(CATALOGUE.with_name("user_outputs.json").read_text())
+    rows = json.loads((USER_DATA / "user_outputs.json").read_text())
     rows.append({"output_file": "output.sub", "column_name": "et_mm", "location": [1, 2]})
     path = tmp_path / "outputs.json"
     path.write_text(json.dumps(rows))
@@ -41,7 +43,7 @@ def test_inline_and_file_output_locations_match(tmp_path):
 
 
 def test_three_column_defaults_and_legacy_import():
-    defaults = read_selection(CATALOGUE.with_name("user_outputs.json"))
+    defaults = read_selection(USER_DATA / "user_outputs.json")
     assert defaults.columns.tolist() == ["output_file", "column_name", "location"]
     assert get_number_output_var(defaults)["n_output_var"] == len(observed_file_names(defaults)) == 2
     assert observed_file_names(defaults)["Observed file name"].tolist() == [
@@ -143,7 +145,7 @@ def test_observations_match_by_name_not_upload_order(tmp_path):
 
 def test_catalogue_matches_fortran():
     assert CATALOGUE.read_text(encoding="utf-8").splitlines()[0] == "output_file,column_name,description,unit"
-    source = (CATALOGUE.parents[1] / "model_code" / "header.f90").read_text(encoding="utf-8")
+    source = (CATALOGUE.parents[2] / "model_code" / "header.f90").read_text(encoding="utf-8")
     catalogue = output_catalogue()
     for (file, name), variable in catalogue.items():
         assert re.fullmatch("[a-z0-9_]+", name)

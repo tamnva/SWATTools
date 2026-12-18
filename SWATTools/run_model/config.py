@@ -23,7 +23,8 @@ from .updated_file_content import updated_file_content
 from ..config import DEFAULT_CONFIG, read_config_section
 from ..compile_model.executable import model_executable
 
-DATA = Path(__file__).resolve().parent.parent / "data"
+DATA = Path(__file__).resolve().parent.parent / "data" / "user_data"
+DEFAULT_DATA = DATA.parent / "default_data"
 DEFAULT_RUN_CONFIG = DEFAULT_CONFIG
 
 

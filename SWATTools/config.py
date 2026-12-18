@@ -5,7 +5,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-DEFAULT_CONFIG = Path(__file__).resolve().parent / "data" / "user_config.json"
+DATA_ROOT = Path(__file__).resolve().parent / "data"
+DEFAULT_DATA = DATA_ROOT / "default_data"
+USER_DATA = DATA_ROOT / "user_data"
+DEFAULT_CONFIG = USER_DATA / "user_config.json"
 # Recognize the old reserved section so existing setup and run configs still load.
 CONFIG_SECTIONS = {"model_setup", "model_run", "calibration", "find_behavioral_simulation"}
 

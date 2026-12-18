@@ -1,12 +1,12 @@
 {
   "model_setup": {
-    "dem": "dem_landuse_soil/dem.tif",
-    "landuse": "dem_landuse_soil/landuse.tif",
-    "soil": "dem_landuse_soil/soil.tif",
-    "landuse_lookup": "dem_landuse_soil/user_landuse_lookup.csv",
-    "soil_lookup": "dem_landuse_soil/user_soil_lookup.csv",
-    "qswat_database": "QSWATRef2012.sqlite",
-    "climate_data_dir": "metero_data",
+    "dem": "../dem_landuse_soil/dem.tif",
+    "landuse": "../dem_landuse_soil/landuse.tif",
+    "soil": "../dem_landuse_soil/soil.tif",
+    "landuse_lookup": "../dem_landuse_soil/user_landuse_lookup.csv",
+    "soil_lookup": "../dem_landuse_soil/user_soil_lookup.csv",
+    "qswat_database": "../default_data/QSWATRef2012.sqlite",
+    "climate_data_dir": "../metero_data",
     "latitude_min_max": [51.6, 51.9],
     "longitude_min_max": [10.5, 10.9],
     "outlet": {
@@ -42,7 +42,7 @@
     "n_workers": 2,
     "timeout_seconds": 3600,
     "parameter_selection": "user_parameters.json",
-    "parameter_metadata": "default_swat_parameters.csv",
+    "parameter_metadata": "../default_data/default_swat_parameters.csv",
     "output_extraction": "user_outputs.json",
     "save_snapshots": false
   },

@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 
-PACKAGE_DATA = Path(__file__).resolve().parent.parent / "data"
+PACKAGE_DATA = Path(__file__).resolve().parent.parent / "data" / "default_data"
 
 
 def packaged_executable_name(platform: str | None = None) -> str:

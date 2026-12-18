@@ -1,6 +1,6 @@
 param(
     [string]$Compiler = "C:\rtools44\x86_64-w64-mingw32.static.posix\bin\gfortran.exe",
-    [string]$Output = (Join-Path $PSScriptRoot "swat_window.exe"),
+    [string]$Output = (Join-Path $PSScriptRoot "default_data\swat_window.exe"),
     [string]$Source = (Join-Path $PSScriptRoot "..\model_code"),
     [string[]]$CompilerFlags = @('-O2', '-ffree-line-length-none', '-fallow-argument-mismatch', '-static')
 )
@@ -9,6 +9,8 @@ $ErrorActionPreference = 'Stop'
 if (-not (Test-Path -LiteralPath $Compiler -PathType Leaf)) {
     throw "Fortran compiler not found: $Compiler. Pass -Compiler with the path to gfortran.exe."
 }
+$outputDirectory = Split-Path -Parent $Output
+if ($outputDirectory) { New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null }
 $build = Join-Path $PSScriptRoot 'swat_build'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
 $files = @(Get-ChildItem -LiteralPath $source -Filter '*.f90' -File | Sort-Object Name)

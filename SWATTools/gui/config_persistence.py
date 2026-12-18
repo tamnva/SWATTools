@@ -117,7 +117,7 @@ def save_gui_config(
         )
     run.update(model_dir=str((output_root / "TxtInOut").resolve()),
                parameter_metadata=str(Path(session_state.get("calibration_parameter_file")
-                                           or DATA / "default_swat_parameters.csv").resolve()))
+                                           or DATA / "default_data" / "default_swat_parameters.csv").resolve()))
     run.pop("swat_executable", None)
     run.pop("evaluation_start", None)
     run.pop("evaluation_end", None)

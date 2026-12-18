@@ -24,6 +24,8 @@ from SWATTools.model_setup.swat2012_writer import write_txtinout
 from SWATTools.model_setup.weather import download_hyras_data, extract_subbasin_weather
 
 DATA = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_DATA = DATA / "default_data"
+USER_DATA = DATA / "user_data"
 DEM_LANDUSE_SOIL = DATA / "dem_landuse_soil"
 JOB_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="swat-gui")
 STREAMLIT_AOI_LIMIT_KM2 = 2000

@@ -24,8 +24,8 @@ from .namelist import ModelInputs
 from .qswat_database import indexed_rows, load_reference, range_defaults
 
 
-PACKAGE_DATA = Path(__file__).resolve().parent.parent / "data"
-LAYOUTS = json.loads((PACKAGE_DATA / "swat2012_layouts.json").read_text(encoding="utf-8"))
+USER_DATA = Path(__file__).resolve().parent.parent / "data" / "user_data"
+LAYOUTS = json.loads((USER_DATA / "swat2012_layouts.json").read_text(encoding="utf-8"))
 # Keep this spelling identical to the temperature filename written in file.cio.
 TEMPERATURE_WEATHER_FILE = "tmp1.tmp"
 

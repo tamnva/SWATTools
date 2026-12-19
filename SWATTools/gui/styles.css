@@ -96,6 +96,40 @@ body:not(:has(.stVegaLiteChart)) #vg-tooltip-element {display:none !important}
 .leaflet-control-layers label {font-size:11px !important;line-height:1.35 !important}
 .leaflet-control-layers {padding:3px 6px !important}
 .leaflet-control-scale-line {font-size:10px !important}
+.leaflet-container:has(.swat-viz-tiles) .leaflet-control-zoom a {
+  display:grid;place-items:center;font-size:16px !important;
+}
+/* Stack the scale above wrapping imagery credits without blocking map clicks. */
+.leaflet-container:has(.swat-viz-tiles) .leaflet-control-container {
+  position:absolute;inset:0;display:grid;align-content:end;pointer-events:none;
+}
+.leaflet-container:has(.swat-viz-tiles) .leaflet-bottom {position:relative}
+.leaflet-container:has(.swat-viz-tiles) .legend {
+  background:white;border-radius:8px;box-shadow:0 2px 8px #113e4a26;
+  font:11px system-ui,sans-serif;
+}
+
+/* Leaflet places the card on the wider side of the pointer in the map iframe. */
+.leaflet-tooltip.swat-viz-tooltip {
+  box-sizing:border-box;width:max-content;max-width:min(220px,calc(50vw - 12px));
+  padding:8px 10px;border:1px solid #d5e5e2;border-radius:10px;
+  background:white;color:#143d3d;box-shadow:0 4px 16px #113e4a30;
+  font:12px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  white-space:normal;overflow-wrap:anywhere;pointer-events:none;
+}
+.swat-viz-tooltip table {width:100%;border-collapse:collapse;font:inherit;color:inherit}
+.swat-viz-tooltip tr {display:flex;align-items:center;justify-content:space-between;gap:4px 8px}
+.leaflet-tooltip.swat-viz-tooltip :is(th,td) {padding:0}
+.swat-viz-tooltip tr:first-child {font-weight:700}
+.swat-viz-tooltip tr:first-child td {
+  padding:1px 6px;border-radius:6px;background:#dff4ef;color:#075e59;
+}
+.swat-viz-tooltip tr + tr {
+  flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px solid #e0ebe9;
+  color:#086b66;font-weight:600;
+}
+.swat-viz-tooltip tr + tr th {color:#496464;font-size:11px;font-weight:500}
+.swat-viz-tooltip th:empty {display:none}
 
 /* Category legend: same tab20 palette used by the raster overlays. */
 .legend-swatch {display:inline-block;width:.8em;height:.8em;margin-right:.25em}
@@ -147,7 +181,7 @@ body:not(:has(.stVegaLiteChart)) #vg-tooltip-element {display:none !important}
 /* Match the Model setup button when its workflow tooltip is open. */
 [data-testid="stTooltipContent"],
 [data-baseweb="tooltip"] > div,
-[role="tooltip"] {
+[role="tooltip"]:not(.swat-viz-tooltip) {
   background:#f0b45b !important;
   color:#173b3b !important;
   border-color:#f0b45b !important;

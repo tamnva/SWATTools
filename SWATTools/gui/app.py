@@ -17,6 +17,7 @@ from pyproj import Geod, Transformer
 from shapely.geometry import shape
 from streamlit_folium import st_folium
 from SWATTools.gui.about_view import render_about
+from SWATTools.gui.visualization_view import render_visualization
 
 from SWATTools.gui.map_view import (attribute_rows, category_legend,
     add_map_notice, add_outlet_picker, compact_map_controls, dem_bounds, dem_overlay, make_map)
@@ -50,18 +51,18 @@ def main() -> None:
             st.session_state[selection_state[0]] = True
     requested_stage = st.query_params.get("stage")
     # Redirect retired stage links to setup instead of displaying a removed page.
-    if requested_stage in {"validation", "visualization"}:
+    if requested_stage == "validation":
         requested_stage = "model"
     st.session_state.setdefault(
         "about_panel_open", requested_stage not in
-        {"model", "calibration", "scenario"},
+        {"model", "calibration", "scenario", "visualization"},
     )
     st.session_state.setdefault(
         "active_stage", requested_stage if requested_stage in
-        {"model", "calibration", "scenario"} else "model",
+        {"model", "calibration", "scenario", "visualization"} else "model",
     )
     # Existing browser sessions may still hold the retired stage across a rerun.
-    if st.session_state["active_stage"] in {"validation", "visualization"}:
+    if st.session_state["active_stage"] == "validation":
         st.session_state["active_stage"] = "model"
     active_stage = st.session_state["active_stage"]
     step_notice = get_step_notice()
@@ -70,11 +71,12 @@ def main() -> None:
     with st.container(key="stage_header"):
         st.markdown('<header class="terrain-header"><h1>Soil and Water Assessment Tools - DE</h1></header>',
                     unsafe_allow_html=True)
-        model, arrow_one, calibration, arrow_two, scenario, about = st.columns(
-            6, gap="small", vertical_alignment="center",
+        model, arrow_one, calibration, arrow_two, scenario, arrow_three, visualization, about = st.columns(
+            8, gap="small", vertical_alignment="center",
         )
         arrow_one.markdown("&#8594;", unsafe_allow_html=True)
         arrow_two.markdown("&#8594;", unsafe_allow_html=True)
+        arrow_three.markdown("&#8594;", unsafe_allow_html=True)
         model_help = "\n".join((
             "1. Select study area",
             "2. Create All rivers",
@@ -86,6 +88,7 @@ def main() -> None:
             (model, "model", "1. Model setup", model_help),
             (calibration, "calibration", "2. Calibration", "\n".join(CALIBRATION_STEPS)),
             (scenario, "scenario", "3. Scenario simulation", "1. Scenario simulation availability"),
+            (visualization, "visualization", "4. Visualization", "Explore maps and time series"),
         ):
             column.button(label, key=f"navigate_{stage}",
                           help=help_text,
@@ -165,6 +168,7 @@ def main() -> None:
         "model": "Model setup workflow",
         "calibration": "Calibration workflow",
         "scenario": "Scenario simulation workflow",
+        "visualization": "Visualization",
     }[st.session_state["active_stage"]]
     if st.session_state.get("about_panel_open"):
         # Preserve settings owned by widgets while the About view hides them.
@@ -183,7 +187,8 @@ def main() -> None:
         return
     with left:
         st.header(workflow_heading)
-        st.caption("Scroll this panel to work through the selected stage.")
+        if active_stage != "visualization":
+            st.caption("Scroll this panel to work through the selected stage.")
     if st.session_state["active_stage"] != "model":
         # Detach hidden widgets from Streamlit's stale-widget cleanup.
         for key in ("dem_source", "show_reference"):
@@ -204,6 +209,8 @@ def main() -> None:
         with right:
             if st.session_state["active_stage"] == "calibration":
                 render_calibration_content()
+            elif active_stage == "visualization":
+                render_visualization()
             else:
                 st.info("Select Model setup to prepare a watershed and generate SWAT inputs.")
                 stage_map = folium.Map(location=[51, 10], zoom_start=5, control_scale=True)

@@ -20,6 +20,7 @@ import fiona
 from pyproj import Geod
 
 from .hru_overlay import read_lookup
+from .management import ManagementPlan, database_rotation, rotation_lines
 from .namelist import ModelInputs
 from .qswat_database import indexed_rows, load_reference, range_defaults
 
@@ -295,8 +296,9 @@ def write_aux_databases(output: Path, data: dict) -> None:
     save(output / "pest.dat", lines)
 
 
-def write_management(path: Path, land: dict, soil: dict, schedules: list[dict], title: str,
-                     urban: bool = False) -> None:
+def management_lines(land: dict, soil: dict, schedules: list[dict], title: str,
+                     urban: bool = False) -> list[str]:
+    rotation = database_rotation(schedules)
     group = str(soil["HYDGRP"]).strip().upper()
     if group not in "ABCD":
         raise ValueError(f"Unsupported soil hydrologic group: {group}")
@@ -328,108 +330,14 @@ def write_management(path: Path, land: dict, soil: dict, schedules: list[dict], 
              f"{0:>16.3f}    | TDRAIN: time to drain soil",
              f"{0:>16.3f}    | GDRAIN: drain tile lag time",
              "Management Operations:",
-             f"{1:>16}    | NROT: number of years of rotation",
+             f"{len(rotation):>16}    | NROT: number of years of rotation",
              "Operation Schedule:"]
-    for operation in schedules:
-        lines.append(_management_operation_line(operation, land))
-    lines.append(f"{17:>18}")
-    save(path, lines)
+    return lines + rotation_lines(rotation)
 
 
-def _management_operation_line(operation: dict, land: dict) -> str:
-    """Render one SWAT 2012 management operation from an OpSchedules row.
-
-    SWAT uses a fixed-column operation record: HUSC, MGT_OP, followed by up to
-    nine operation-specific fields.  Keeping the column positions here lets
-    the writer consume QSWAT's full OpSchedules table, including operation 11
-    (auto fertilization), instead of silently dropping database parameters.
-    """
-    try:
-        op = int(operation["MGT_OP"])
-    except (KeyError, TypeError, ValueError) as error:
-        raise ValueError(f"Invalid SQLite management operation for {land.get('CPNM', land.get('URBNAME'))}") from error
-
-    # The bundled and QSWAT reference databases use operations 1-14.  Op 15
-    # is accepted as well because SWAT 2012 documents continuous pesticides.
-    if op not in range(1, 16):
-        raise ValueError(f"Unsupported SQLite management operation {op} for {land.get('CPNM', land.get('URBNAME'))}")
-
-    # (start column, width, integer-or-real) for mgt1 ... mgt9.  Columns are
-    # zero-based and correspond to the SWAT 2012 .mgt fixed-width format.
-    slots = ((19, 4, "int"), (24, 3, "int"), (28, 2, "int"),
-             (31, 12, "real5"), (44, 6, "real2"), (51, 11, "real5"),
-             (63, 4, "real2"), (68, 6, "real2"), (75, 5, "real2"))
-    fields: list[object | None] = [None] * 9
-
-    def set_field(index: int, name: str) -> None:
-        fields[index - 1] = operation.get(name)
-
-    if op == 1:  # planting / beginning of growing season
-        for index, name in ((1, "PLANT_ID"), (3, "CURYR_MAT"), (4, "HEATUNITS"),
-                            (5, "LAI_INIT"), (6, "BIO_INIT"), (7, "HI_TARG"),
-                            (8, "BIO_TARG"), (9, "CNOP")):
-            set_field(index, name)
-    elif op == 2:  # irrigation
-        set_field(4, "IRR_AMT")
-    elif op == 3:  # fertilizer application
-        for index, name in ((1, "FERT_ID"), (4, "FRT_KG"), (5, "FRT_SURFACE")):
-            set_field(index, name)
-    elif op == 4:  # pesticide application
-        for index, name in ((1, "PEST_ID"), (4, "PST_KG"), (5, "PST_DEP")):
-            set_field(index, name)
-    elif op == 5:  # harvest and kill
-        for index, name in ((4, "CNOP"), (5, "HI_OVR"), (6, "FRAC_HARVK")):
-            set_field(index, name)
-    elif op == 6:  # tillage
-        for index, name in ((1, "TILLAGE_ID"), (4, "CNOP")):
-            set_field(index, name)
-    elif op == 7:  # harvest only
-        for index, name in ((3, "IHV_GBM"), (4, "HARVEFF"), (5, "HI_OVR")):
-            set_field(index, name)
-    elif op == 8:  # kill / end of growing season
-        pass
-    elif op == 9:  # grazing
-        for index, name in ((1, "GRZ_DAYS"), (2, "MANURE_ID"), (4, "BIO_EAT"),
-                            (5, "BIO_TRMP"), (6, "MANURE_KG")):
-            set_field(index, name)
-    elif op == 10:  # auto irrigation initialization
-        for index, name in ((1, "WSTRS_ID"), (2, "IRR_SCA"), (3, "IRR_NOA"),
-                            (4, "AUTO_WSTRS"), (5, "IRR_SALT"), (6, "IRR_EFM"),
-                            (7, "IRR_SQ")):
-            set_field(index, name)
-    elif op == 11:  # auto fertilization initialization
-        for index, name in ((1, "AFERT_ID"), (4, "AUTO_NSTRS"), (5, "AUTO_NAPP"),
-                            (6, "AUTO_NYR"), (7, "AUTO_EFF"), (8, "AFRT_SURFACE")):
-            set_field(index, name)
-    elif op == 12:  # street sweeping
-        for index, name in ((4, "SWEEPEFF"), (5, "FR_CURB")):
-            set_field(index, name)
-    elif op == 13:  # release / impound
-        set_field(1, "IMP_TRIG")
-    elif op == 14:  # continuous fertilization
-        for index, name in ((1, "FERT_DAYS"), (2, "CFRT_ID"), (3, "IFRT_FREQ"),
-                            (4, "CFRT_KG")):
-            set_field(index, name)
-    elif op == 15:  # continuous pesticide (supported by newer SWAT 2012 builds)
-        for index, name in ((1, "CPST_ID"), (2, "PEST_DAYS"), (3, "IPEST_FREQ"),
-                            (4, "CPST_KG")):
-            set_field(index, name)
-
-    chars = [" "] * 80
-    chars[7:15] = f"{number(operation.get('HUSC')):8.3f}"
-    chars[16:18] = f"{op:2d}"
-    for value, (start, width, kind) in zip(fields, slots):
-        if value is None or value == "":
-            continue
-        if kind == "int":
-            text = f"{int(number(value)):>{width}d}"
-        else:
-            precision = 5 if kind == "real5" else 2
-            text = f"{number(value):>{width}.{precision}f}"
-        if len(text) > width:
-            raise ValueError(f"Management value {value!r} does not fit mgt field width {width}")
-        chars[start:start + width] = text
-    return "".join(chars).rstrip()
+def write_management(path: Path, land: dict, soil: dict, schedules: list[dict], title: str,
+                     urban: bool = False) -> None:
+    save(path, management_lines(land, soil, schedules, title, urban))
 
 
 def write_generator(path: Path, sub: dict, start: datetime,
@@ -636,7 +544,15 @@ def write_txtinout(inputs: ModelInputs, gis: Path, output: Path) -> dict:
             sep_lines = render("sep", defaults["sep"])
             sep_lines[0] = f" .sep file {title}"
             save(output / f"{hru_prefix}.sep", sep_lines)
+    if inputs.management:
+        # Use the same validation, HRU links and input edits as a scenario copy.
+        from .management_project import apply_management
+        from .reservoir_scenario import read_project
+
+        apply_management(read_project(output), inputs.management)
     return {"subbasins": len(subs), "modeled_hrus": sum(map(len, hrus.values())),
+            "management_hrus": sum(len(plan.targets) for plan in inputs.management if isinstance(plan, ManagementPlan)),
+            "management_assignments": len(inputs.management),
             "reservoir_ids_by_reach": reservoir_ids,
             "weather_start": start.date().isoformat(), "weather_end": end.date().isoformat(),
             "source_database": str(inputs.qswat_database),

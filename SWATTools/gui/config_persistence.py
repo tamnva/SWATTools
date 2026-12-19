@@ -10,6 +10,7 @@ from typing import Any
 
 from SWATTools.run_model.selection_json import selection_json
 from SWATTools.model_setup.main import PACKAGE_CONFIG
+from SWATTools.model_setup.water_bodies import write_water_bodies
 from SWATTools.config import read_config, rebase_setup_paths
 
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -66,10 +67,17 @@ def save_gui_config(
         },
         "hru": {"slope_threshold_percent": inputs.slope_threshold_percent},
     })
+    water_bodies = output_root / "water_bodies.sqlite"
+    write_water_bodies(water_bodies, inputs.reservoirs)
+    config["water_bodies_database"] = str(water_bodies.resolve())
     if inputs.reservoirs:
         config["reservoirs"] = [asdict(reservoir) for reservoir in inputs.reservoirs]
     else:
         config.pop("reservoirs", None)
+    if inputs.management:
+        config["management"] = [asdict(plan) for plan in inputs.management]
+    else:
+        config.pop("management", None)
     # The setup and run workflows use their packaged/model-local executable.
     config.pop("swat_executable", None)
     aoi = session_state.get("aoi_coordinates")

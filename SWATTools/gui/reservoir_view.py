@@ -20,25 +20,24 @@ def reservoir_controls(path: Path, defaults: tuple[Reservoir, ...],
     ids = _reach_ids(path, path.with_suffix(".dbf").stat().st_mtime_ns)
     saved = {reservoir.reach: reservoir for reservoir in defaults}
     key = f"setup_reservoir_{path}"
-    with st.expander("Reservoirs"):
-        reaches = st.multiselect("Reaches with reservoirs", ids,
-                                 default=[reach for reach in ids if reach in saved],
-                                 key=key, disabled=disabled)
-        if not reaches:
-            return ()
-        st.caption("Reservoirs are placed at the downstream end of each selected reach. "
-                   "SWAT simulates uncontrolled spillway releases (IRESCO = 0).")
-        reservoirs = []
-        valid = True
-        for reach in sorted(reaches):
-            st.markdown(f"**Reach {reach}**")
-            values = reservoir_fields(key, reach, disabled, saved.get(reach))
-            try:
-                reservoirs.append(Reservoir(reach, **values))
-            except ValueError as error:
-                st.warning(str(error))
-                valid = False
-        return tuple(reservoirs) if valid else None
+    reaches = st.multiselect("Reaches with reservoirs", ids,
+                             default=[reach for reach in ids if reach in saved],
+                             key=key, disabled=disabled)
+    if not reaches:
+        return ()
+    st.caption("Reservoirs are placed at the downstream end of each selected reach. "
+               "SWAT simulates uncontrolled spillway releases (IRESCO = 0).")
+    reservoirs = []
+    valid = True
+    for number, reach in enumerate(sorted(reaches), 1):
+        st.markdown(f"**Reservoir {number} · Reach {reach}**")
+        values = reservoir_fields(key, reach, disabled, saved.get(reach), two_columns=True)
+        try:
+            reservoirs.append(Reservoir(reach, **values))
+        except ValueError as error:
+            st.warning(str(error))
+            valid = False
+    return tuple(reservoirs) if valid else None
 
 
 def reservoir_fields(key: str, reach: int, disabled: bool, default: Reservoir | None = None,

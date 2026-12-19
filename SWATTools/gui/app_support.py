@@ -118,7 +118,8 @@ def model_setup_session_zip(output_root: Path, gis_folder: Path, model_dir: Path
         raise ValueError("Generated files must be inside the session output folder")
     files = {
         name: generation / name for name in
-        ("config.json", "manifest.json", "parameter_selection.json", "output_extraction.json")
+        ("config.json", "manifest.json", "parameter_selection.json", "output_extraction.json",
+         "water_bodies.sqlite")
     }
     if not files["config.json"].is_file():
         files["config.json"] = generation / "GUI" / "config.json"
@@ -283,7 +284,7 @@ def apply_background_job_result(job: dict[str, Any], result: Any) -> None:
         st.session_state["model_folder"] = None
         st.session_state["run_result"] = None
         st.session_state["step_notice"] = (
-            "HRU overlay completed. Continue with 5. Write SWAT input."
+            "HRU overlay completed. Customize 5. Management or continue with 6. Write SWAT input."
         )
     elif kind == "write_swat_input":
         st.session_state["model_folder"] = metadata["model_dir"]

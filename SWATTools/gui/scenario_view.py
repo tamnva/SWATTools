@@ -1,6 +1,8 @@
-"""Reservoir scenarios for prepared SWAT2012 projects."""
+"""Reservoir and land management scenarios for prepared SWAT2012 projects."""
 from __future__ import annotations
 
+from difflib import unified_diff
+from itertools import islice
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import shutil
@@ -10,8 +12,12 @@ from zipfile import BadZipFile, ZipFile
 import streamlit as st
 
 from SWATTools.gui.app_support import session_zip
+from SWATTools.gui.management_guide import guide
+from SWATTools.gui.management_view import scenario_management
 from SWATTools.gui.reservoir_view import reservoir_fields
 from SWATTools.gui.workflow import choose_path, is_hosted_streamlit
+from SWATTools.model_setup.management_project import plan_edits
+from SWATTools.model_setup.management_update import update_management
 from SWATTools.model_setup.reservoir import Reservoir
 from SWATTools.model_setup.reservoir_scenario import Project, create_scenario, read_project
 from SWATTools.model_setup.swat2012_writer import swat_name
@@ -82,9 +88,24 @@ def _reservoir_label(project: Project, number: int) -> str:
 
 
 def render_scenario(disabled: bool) -> None:
-    """Preview and export one reservoir change without touching the baseline."""
-    st.subheader("Reservoir scenario")
-    st.caption("Create a separate SWAT2012 project. The original TxtInOut and calibrated parameters stay unchanged.")
+    """Export a new scenario or update only reviewed management inputs."""
+    mode = st.sidebar.radio("Scenario type", ["Reservoirs", "Management", "Management guide"],
+                            key="scenario_type", disabled=disabled)
+    # Keep the source widgets mounted while consulting the reference, including ZIP uploads.
+    if mode == "Management guide":
+        with st.sidebar.expander("1. Existing project", expanded=False):
+            try:
+                _source(disabled)
+            except (OSError, ValueError, BadZipFile, RuntimeError) as error:
+                st.error(str(error))
+        guide("scenario_guide")
+        return
+    st.subheader("Reservoir scenario" if mode == "Reservoirs" else "Management")
+    if mode == "Reservoirs":
+        st.caption("Create a separate SWAT2012 project. The original TxtInOut and calibrated parameters stay unchanged.")
+    else:
+        st.caption("Start from existing HRU or water inputs. Assign edits, review the changed files, then save. "
+                   "Other inputs and calibration values stay unchanged.")
     try:
         with st.sidebar.expander("1. Existing project", expanded=True):
             folder, download = _source(disabled)
@@ -98,6 +119,20 @@ def render_scenario(disabled: bool) -> None:
 
     st.caption(f"{project.figure.name} · Start year {project.year} · {len(project.reaches)} reaches · "
                f"{len(project.reservoirs)} reservoirs")
+    if mode == "Management":
+        saved = st.session_state.pop("_management_saved", None)
+        if saved and saved[0] == project.folder:
+            st.success(f"Updated {saved[1]} file(s) in {project.folder}. Backup: {saved[2]}")
+            st.info("Rerun SWAT before using existing results.")
+        try:
+            plans = scenario_management(project, disabled)
+            if plans:
+                _save_management(project, plans, download, disabled)
+        except (ValueError, OSError) as error:
+            st.error(f"Cannot prepare management inputs: {error}")
+            return
+        return
+
     key = f"scenario_{project.folder}"
     with st.sidebar.expander("2. Reservoir change", expanded=True):
         action = st.radio("Action", ["Add reservoir", "Remove reservoir"], key=f"{key}_action",
@@ -141,6 +176,51 @@ def render_scenario(disabled: bool) -> None:
                        "Use the new ID when selecting outputs.")
         suffix = f"remove_reservoir_{number}"
 
+    _export(project, download, disabled, change, suffix)
+
+
+def _save_management(project: Project, plans: tuple, download: bool, disabled: bool) -> None:
+    st.divider()
+    st.markdown("#### Review and save")
+    edits = plan_edits(project, plans)
+    if not edits:
+        st.info("The assignments match the existing inputs. No files need updating.")
+        return
+    st.caption(f"{len(edits)} changed file(s). Only assigned changes are included, not drafts.")
+    st.dataframe([{"File": e.path.name, "Action": "Update" if e.before is not None else "Create"}
+                  for e in edits], hide_index=True, width="stretch")
+    with st.expander("Compare changed lines"):
+        selected = st.selectbox("Input file", range(len(edits)), format_func=lambda i: edits[i].path.name,
+                                key="_management_compare")
+        edit = edits[selected]
+        before = (edit.before or b"").decode("latin1").splitlines()
+        after = edit.after.decode("latin1").splitlines()
+        diff = unified_diff(before, after, "Current", "Proposed", n=1, lineterm="")
+        st.code("\n".join(islice(diff, 200)), language="diff")
+        if next(diff, None) is not None:
+            st.caption("Showing the first 200 lines of changes.")
+    if download:
+        st.caption("Download the updated TxtInOut as a ZIP. The uploaded archive is not modified.")
+        _export(project, True, disabled, plans, "management")
+        return
+    method = st.radio("Save to", ["Update existing TxtInOut", "Create a scenario copy"],
+                      horizontal=True, key="_management_destination")
+    if method == "Create a scenario copy":
+        _export(project, False, disabled, plans, "management")
+        return
+    st.write("Target folder:", str(project.folder))
+    st.caption("A backup of affected inputs is created next to this folder. Close other writers before saving. "
+               "Existing results will not be recalculated.")
+    if st.button("Update TxtInOut", type="primary", key=f"_update_management_{hash(tuple(edits))}",
+                 disabled=disabled):
+        backup = update_management(project, plans, edits)
+        st.session_state["_management_saved"] = (project.folder, len(edits), backup)
+        st.session_state.pop("_scenario_result", None)
+        st.rerun()
+
+
+def _export(project: Project, download: bool, disabled: bool, change, suffix: str) -> None:
+    key = f"scenario_{project.folder}"
     destination = project.folder.parent / f"{project.folder.name}_{suffix}"
     if not download:
         path = st.text_input("New scenario folder", value=str(destination),

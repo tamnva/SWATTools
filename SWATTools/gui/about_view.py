@@ -70,14 +70,16 @@ def render_about() -> None:
     with st.expander("What is available today & how to use this app", expanded=True):
         st.markdown(
             "1. **Open 1. Model setup** and follow the numbered substeps in the **left panel** "
-            "to prepare the basin, create HRUs and write SWAT inputs.\n"
+            "to prepare the basin, create HRUs, customize **5. Management** and write SWAT inputs.\n"
             "2. **Review the right panel** for maps, tables and results.\n"
             "3. **Open 2. Calibration** to configure inputs and run SWAT with manual parameter values.\n\n"
-            "4. **Open 3. Scenario simulation** to add or remove a reservoir in a copy of an existing TxtInOut.\n\n"
+            "4. **Open 3. Scenario simulation** to edit reservoirs, crop rotations, HRU settings or dated "
+            "practices. Save management edits to the existing folder with a backup or create a separate copy. "
+            "Search the Management guide for input meanings.\n\n"
             "**Still in development:** running simulations directly from Scenario. "
             "The repository's AI agents and agentic workflows "
             "are also still in development. Model setup supports uncontrolled reservoirs at reach outlets. "
-            "Custom crop-management setup is not yet included. "
+            "Open Water management to add reservoirs after delineation and customize schedules after creating HRUs. "
             "Bundled setup data currently cover Germany."
         )
     st.subheader("Built on shared science")

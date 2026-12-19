@@ -6,6 +6,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from .management import Assignment
 from .reservoir import Reservoir
 from .swat2012_writer import fig_command, save, swat_name
 
@@ -213,8 +214,9 @@ def _edit(project: Project, target: Path, change: Reservoir | int) -> None:
     (target / project.figure.name).write_bytes(b"".join(lines))
 
 
-def create_scenario(project: Project, destination: Path, change: Reservoir | int) -> Path:
-    """Add a Reservoir or remove its numeric ID in a new, independent TxtInOut."""
+def create_scenario(project: Project, destination: Path,
+                    change: Reservoir | int | tuple[Assignment, ...]) -> Path:
+    """Apply a reservoir change or HRU plans to a new, independent TxtInOut."""
     destination = destination.expanduser().resolve()
     if destination.is_relative_to(project.folder) or destination.exists():
         raise ValueError("Choose a new scenario folder outside the source project.")
@@ -226,7 +228,12 @@ def create_scenario(project: Project, destination: Path, change: Reservoir | int
         copied = read_project(target)
         if copied.lines != project.lines or copied.year != project.year or copied.figure.name != project.figure.name:
             raise ValueError("The source project changed. Reload it before saving.")
-        _edit(copied, target, change)
+        if isinstance(change, tuple):
+            from .management_project import apply_management
+
+            apply_management(copied, change)
+        else:
+            _edit(copied, target, change)
         read_project(target)
         target.rename(destination)
     return destination

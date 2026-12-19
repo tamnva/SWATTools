@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from SWATTools.config import read_config_section
 from SWATTools.compile_model.executable import packaged_executable
+from SWATTools.model_setup.management import Assignment, load_assignment
 from SWATTools.model_setup.reservoir import Reservoir
 
 
@@ -29,6 +30,7 @@ class ModelInputs:
     snap_radius_m: float
     slope_threshold_percent: float
     reservoirs: tuple[Reservoir, ...] = ()
+    management: tuple[Assignment, ...] = ()
 
 
 PATH_FIELDS = (
@@ -62,7 +64,8 @@ def load_namelist(
         required -= {"precipitation_station_list", "temperature_station_list"}
     missing = required - data.keys()
     unknown = data.keys() - set(PATH_FIELDS) - {"outlet", "delineation", "hru"} - {
-        "optional", "latitude_min_max", "longitude_min_max", "reservoirs",
+        "optional", "latitude_min_max", "longitude_min_max", "reservoirs", "management",
+        "water_bodies_database",
     }
     if missing or unknown:
         raise ValueError(f"Name list fields: missing={sorted(missing)}, unknown={sorted(unknown)}")
@@ -123,9 +126,16 @@ def load_namelist(
         reservoir_settings = tuple(Reservoir(**item) for item in reservoirs)
     except TypeError as error:
         raise ValueError(f"Invalid reservoir settings: {error}") from error
+    management = data.get("management", [])
+    if not isinstance(management, list):
+        raise ValueError("management must be a list of HRU management plans")
+    try:
+        plans = tuple(load_assignment(item) for item in management)
+    except TypeError as error:
+        raise ValueError(f"Invalid management plan: {error}") from error
     return ModelInputs(path, **paths, outlet_lon=lon, outlet_lat=lat,
                        subbasin_area_km2=area, snap_radius_m=snap,
-                       slope_threshold_percent=slope, reservoirs=reservoir_settings)
+                       slope_threshold_percent=slope, reservoirs=reservoir_settings, management=plans)
 
 
 def load_config(

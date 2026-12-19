@@ -17,6 +17,8 @@ from pyproj import Geod, Transformer
 from shapely.geometry import shape
 from streamlit_folium import st_folium
 from SWATTools.gui.about_view import render_about
+from SWATTools.gui.reservoir_view import reservoir_controls
+from SWATTools.gui.scenario_view import render_scenario
 from SWATTools.gui.visualization_view import render_visualization
 
 from SWATTools.gui.map_view import (attribute_rows, category_legend,
@@ -65,6 +67,12 @@ def main() -> None:
     if st.session_state["active_stage"] == "validation":
         st.session_state["active_stage"] = "model"
     active_stage = st.session_state["active_stage"]
+    if active_stage != "scenario" or st.session_state["about_panel_open"]:
+        for key in list(st.session_state):
+            if key.startswith("scenario_") and key not in {
+                "scenario_zip", "scenario_browse", "scenario_create", "scenario_download",
+            }:
+                st.session_state[key] = st.session_state[key]
     step_notice = get_step_notice()
     css = Path(__file__).with_name("styles.css").read_text(encoding="utf-8")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
@@ -87,7 +95,7 @@ def main() -> None:
         for column, stage, label, help_text in (
             (model, "model", "1. Model setup", model_help),
             (calibration, "calibration", "2. Calibration", "\n".join(CALIBRATION_STEPS)),
-            (scenario, "scenario", "3. Scenario simulation", "1. Scenario simulation availability"),
+            (scenario, "scenario", "3. Scenario simulation", "Add or remove a reservoir in a TxtInOut copy"),
             (visualization, "visualization", "4. Visualization", "Explore maps and time series"),
         ):
             column.button(label, key=f"navigate_{stage}",
@@ -197,28 +205,13 @@ def main() -> None:
         with left:
             if st.session_state["active_stage"] == "calibration":
                 render_calibration_sidebar(left)
-            elif st.session_state["active_stage"] == "scenario":
-                with st.container(key="workflow_stage_scenario_0_active"):
-                    with st.expander("1. Scenario simulation availability", expanded=True):
-                        st.info("Scenario simulation tools are not available yet.")
-                        st.button(
-                            "Open Model setup", key="scenario_open_model_setup",
-                            type="primary", width="stretch",
-                            on_click=select_stage, args=("model",),
-                        )
         with right:
             if st.session_state["active_stage"] == "calibration":
                 render_calibration_content()
             elif active_stage == "visualization":
                 render_visualization()
             else:
-                st.info("Select Model setup to prepare a watershed and generate SWAT inputs.")
-                stage_map = folium.Map(location=[51, 10], zoom_start=5, control_scale=True)
-                compact_map_controls(stage_map)
-                if step_notice:
-                    add_map_notice(stage_map, step_notice)
-                st_folium(stage_map, width=None, height=740,
-                          key=f"stage_{st.session_state['active_stage']}_map")
+                render_scenario(job_running)
         return
 
     st.session_state["_use_default_data_widget"] = st.session_state["use_default_data"]
@@ -678,13 +671,21 @@ def main() -> None:
                 st.dataframe(rows, hide_index=True, width="stretch")
 
 
+    reservoirs = ()
+    if reservoir_folder := st.session_state["result_folder"]:
+        with swat_controls:
+            reservoirs = reservoir_controls(
+                reservoir_folder / "riv1.shp",
+                model_inputs.reservoirs if model_inputs is not None else (),
+                job_running,
+            )
     if not st.session_state["result_folder"] or not hru_ready:
         swat_controls.info("Delineate the basin and overlay HRUs before generating SWAT input files.")
     else:
         folder = st.session_state["result_folder"]
         current_model_request = (current_delineation, overlay_request,
                                  str(gui_config_path(output_root)), str(database),
-                                 get_hyras_data, hyras_start_year, hyras_end_year)
+                                 get_hyras_data, hyras_start_year, hyras_end_year, reservoirs)
         if model_inputs is None:
             if get_hyras_data:
                 swat_controls.caption(f"HYRAS data will be downloaded for {hyras_start_year}–{hyras_end_year} and used for each generated subbasin.")
@@ -697,7 +698,7 @@ def main() -> None:
         if (output_root / "TxtInOut").exists():
             swat_controls.caption("Generating again creates a new folder and keeps the existing model.")
         if swat_controls.button("Generate SWAT TxtInOut", type="primary",
-                                disabled=job_running or years_invalid):
+                                disabled=job_running or years_invalid or reservoirs is None):
             staging = None
             try:
                 if st.session_state["overlay_summary"]["unassigned_cells"]:
@@ -717,6 +718,7 @@ def main() -> None:
                     outlet_lon=float(lon), outlet_lat=float(lat),
                     subbasin_area_km2=float(area), snap_radius_m=float(radius),
                     slope_threshold_percent=float(slope_threshold),
+                    reservoirs=reservoirs or (),
                 )
                 run_config = save_gui_config(
                     selected_inputs,

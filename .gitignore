@@ -8,6 +8,7 @@
 /tests/*
 !/tests/test_named_outputs.py
 !/tests/test_dem_extent.py
+!/tests/test_reservoir_scenario.py
 /SWATTools/data/swat_build
 /.swat-rerun
 /test_outputs

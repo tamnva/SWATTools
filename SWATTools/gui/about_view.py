@@ -73,9 +73,11 @@ def render_about() -> None:
             "to prepare the basin, create HRUs and write SWAT inputs.\n"
             "2. **Review the right panel** for maps, tables and results.\n"
             "3. **Open 2. Calibration** to configure inputs and run SWAT with manual parameter values.\n\n"
-            "**Still in development:** scenario simulation. "
+            "4. **Open 3. Scenario simulation** to add or remove a reservoir in a copy of an existing TxtInOut.\n\n"
+            "**Still in development:** running simulations directly from Scenario. "
             "The repository's AI agents and agentic workflows "
-            "are also still in development. Reservoir and crop-management setup are not yet included. "
+            "are also still in development. Model setup supports uncontrolled reservoirs at reach outlets. "
+            "Custom crop-management setup is not yet included. "
             "Bundled setup data currently cover Germany."
         )
     st.subheader("Built on shared science")

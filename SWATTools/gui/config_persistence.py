@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +66,10 @@ def save_gui_config(
         },
         "hru": {"slope_threshold_percent": inputs.slope_threshold_percent},
     })
+    if inputs.reservoirs:
+        config["reservoirs"] = [asdict(reservoir) for reservoir in inputs.reservoirs]
+    else:
+        config.pop("reservoirs", None)
     # The setup and run workflows use their packaged/model-local executable.
     config.pop("swat_executable", None)
     aoi = session_state.get("aoi_coordinates")

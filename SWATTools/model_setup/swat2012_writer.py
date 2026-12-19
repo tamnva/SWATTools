@@ -166,7 +166,9 @@ def fig_command(command: str, *numbers: int) -> str:
     return f"{command:<14}{numbers[0]:>2}" + "".join(f"{value:>6}" for value in numbers[1:])
 
 
-def write_figure(output: Path, downstream: dict[int, int]) -> None:
+def write_figure(output: Path, downstream: dict[int, int],
+                 reservoir_ids: dict[int, int] | None = None) -> None:
+    reservoir_ids = reservoir_ids or {}
     upstream = {number: [] for number in downstream}
     outlets = [number for number, target in downstream.items() if target == 0]
     if len(outlets) != 1:
@@ -197,6 +199,11 @@ def write_figure(output: Path, downstream: dict[int, int]) -> None:
         next_node += 1
         lines.extend((fig_command("route", 2, next_node, number, current),
                       f"          {swat_name(number)}.rte{swat_name(number)}.swq"))
+        if number in reservoir_ids:
+            reach_outflow = next_node
+            next_node += 1
+            lines.extend((fig_command("routres", 3, next_node, reservoir_ids[number], reach_outflow),
+                          f"          {swat_name(number)}.res"))
         return next_node
 
     outlet_node = route(outlets[0])
@@ -476,6 +483,11 @@ def write_txtinout(inputs: ModelInputs, gis: Path, output: Path) -> dict:
     hrus = load_hrus(gis / "hrus.csv", land_lookup, soil_lookup)
     if not subs or subs.keys() != reaches.keys() or subs.keys() != hrus.keys():
         raise ValueError("Subbasin, reach and HRU IDs do not agree")
+    reservoirs = {reservoir.reach: reservoir for reservoir in inputs.reservoirs}
+    if len(reservoirs) != len(inputs.reservoirs):
+        raise ValueError("Only one reservoir is supported per reach.")
+    if unknown_reaches := reservoirs.keys() - reaches.keys():
+        raise ValueError(f"Reservoir reaches not found in the delineation: {sorted(unknown_reaches)}")
     data = load_reference(inputs.qswat_database,
                           {row["SOIL_NAME"] for group in hrus.values() for row in group})
     soils = indexed_rows(data["usersoil"], "SNAM")
@@ -536,7 +548,10 @@ def write_txtinout(inputs: ModelInputs, gis: Path, output: Path) -> dict:
         f"{number:4d}" for number in printed_hrus)
     save(output / "file.cio", cio)
     downstream = {number: int(row["SubbasinR"]) for number, row in reaches.items()}
-    write_figure(output, downstream)
+    reservoir_ids = {reach: index for index, reach in enumerate(sorted(reservoirs), 1)}
+    for reach, reservoir in reservoirs.items():
+        save(output / f"{swat_name(reach)}.res", reservoir.input_lines(start.year))
+    write_figure(output, downstream, reservoir_ids)
     schedules = defaultdict(list)
     for row in data["OpSchedules"]:
         schedules[str(row["LANDUSE"]).strip()].append(row)
@@ -622,6 +637,7 @@ def write_txtinout(inputs: ModelInputs, gis: Path, output: Path) -> dict:
             sep_lines[0] = f" .sep file {title}"
             save(output / f"{hru_prefix}.sep", sep_lines)
     return {"subbasins": len(subs), "modeled_hrus": sum(map(len, hrus.values())),
+            "reservoir_ids_by_reach": reservoir_ids,
             "weather_start": start.date().isoformat(), "weather_end": end.date().isoformat(),
             "source_database": str(inputs.qswat_database),
             "soil_source_table": "usersoil", "landuse_source_table": "crop",

@@ -54,21 +54,25 @@ def _unpack(archive: ZipFile, folder: Path) -> None:
 
 def _source(disabled: bool) -> tuple[Path | None, bool]:
     state = st.session_state
-    model = state.get("model_folder")
     local = os.name == "nt" or not is_hosted_streamlit()
-    options = (["Folder"] if local else []) + (["Model setup"] if model else []) + ["ZIP file"]
+    options = ["Calibration run"] + (["TxtInOut folder"] if local else []) + ["ZIP file"]
     mode = st.selectbox("Project source", options, key="scenario_source", disabled=disabled)
-    if mode == "Folder":
-        default = str(state.get("calibration_txtinout_folder") or "")
+    if mode == "Calibration run":
+        run = state.get("calibration_manual_model_dir") if state.get("calibration_manual_result") else None
+        if run and (Path(run) / "file.cio").is_file():
+            st.caption("Using the latest completed manual run from Calibration.")
+            st.code(str(run), language=None)
+            return Path(run), not local
+        st.info("Complete a manual run in Calibration, or choose another project source.")
+        return None, not local
+    if mode == "TxtInOut folder":
         if st.button("Select TxtInOut folder", key="scenario_browse", disabled=disabled):
             selected = choose_path(True, target_key="scenario_folder")
             if selected:
                 state["scenario_folder"] = selected
-        state.setdefault("scenario_folder", default if (Path(default) / "file.cio").exists() else "")
-        value = st.text_input("TxtInOut folder", key="scenario_folder", disabled=disabled)
-        return (Path(value.strip()) if value.strip() else None), False
-    if mode == "Model setup":
-        return Path(model), not local
+        value = st.text_input("TxtInOut folder", key="scenario_folder", disabled=disabled,
+                              help="Enter the path to the folder that contains file.cio.")
+        return (Path(value.strip()).expanduser() if value.strip() else None), False
     upload = st.file_uploader("Upload TxtInOut ZIP", type=["zip"], key="scenario_zip", disabled=disabled)
     if upload is None:
         return None, True
@@ -117,8 +121,7 @@ def render_scenario(disabled: bool) -> None:
         with source:
             folder, download = _source(disabled)
         if folder is None:
-            change_section.caption("Select an existing project in step 1 to continue.")
-            st.info("Choose an existing TxtInOut folder or upload a ZIP containing file.cio and the SWAT inputs.")
+            st.info("Select a SWAT project in step 1 to continue.")
             return
         project = read_project(folder)
     except (OSError, ValueError, BadZipFile, RuntimeError) as error:
@@ -136,7 +139,8 @@ def render_scenario(disabled: bool) -> None:
         try:
             plans = scenario_management(project, disabled)
             if plans:
-                _save_management(project, plans, download, disabled)
+                _save_management(project, plans, download, disabled,
+                                 copy_only=st.session_state["scenario_source"] == "Calibration run")
         except (ValueError, OSError) as error:
             st.error(f"Cannot prepare management inputs: {error}")
             return
@@ -188,7 +192,8 @@ def render_scenario(disabled: bool) -> None:
     _export(project, download, disabled, change, suffix)
 
 
-def _save_management(project: Project, plans: tuple, download: bool, disabled: bool) -> None:
+def _save_management(project: Project, plans: tuple, download: bool, disabled: bool, *,
+                     copy_only: bool = False) -> None:
     st.divider()
     st.markdown("#### Review and save")
     edits = plan_edits(project, plans)
@@ -208,9 +213,9 @@ def _save_management(project: Project, plans: tuple, download: bool, disabled: b
         st.code("\n".join(islice(diff, 200)), language="diff")
         if next(diff, None) is not None:
             st.caption("Showing the first 200 lines of changes.")
-    if download:
-        st.caption("Download the updated TxtInOut as a ZIP. The uploaded archive is not modified.")
-        _export(project, True, disabled, plans, "management")
+    if download or copy_only:
+        st.caption("Save a separate scenario. The source project stays unchanged.")
+        _export(project, download, disabled, plans, "management")
         return
     method = st.radio("Save to", ["Update existing TxtInOut", "Create a scenario copy"],
                       horizontal=True, key="_management_destination")

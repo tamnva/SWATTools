@@ -15,7 +15,7 @@ from uuid import uuid4
 import pandas as pd
 
 from . import get_hru_info, get_sim_time, lhs_range, load_swat_param
-from .output_catalogue import normalize_outputs, validate_outputs
+from .output_catalogue import LOCATIONS, normalize_outputs, validate_outputs
 from .observed_file_names import observed_file_names
 from .selection_json import read_selection, selection_json
 from .swat_sequential import run_swat_sequential
@@ -108,7 +108,7 @@ def _read_output_extraction(config: dict, resolve_path) -> pd.DataFrame:
     if extraction.empty:
         raise ValueError("output_extraction needs at least one row")
     # Only generated output files may be removed from a worker directory.
-    allowed = {"watout.dat", "output.rch", "output.sub", "output.hru"}
+    allowed = {"watout.dat", *LOCATIONS}
     for index, filename in enumerate(extraction.output_file, 1):
         if filename not in allowed:
             raise ValueError(f"output_extraction row {index}: unknown output_file {filename!r}; "

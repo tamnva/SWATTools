@@ -12,13 +12,16 @@ This package prepares SWAT hydrological model inputs using:
 
 The packaged inputs currently cover **Germany only**, so the default setup is restricted to Germany. A future European extension could use [E-OBS gridded weather data](https://www.ecad.eu/download/ensembles/download.php) alongside suitable Europe-wide terrain, soil, and land-use inputs. E-OBS integration is not implemented.
 
-The app currently supports hydrological setup. Reservoir settings and crop management are not yet incorporated.
+Model setup supports uncontrolled reservoirs at reach outlets, custom HRU
+settings, multi-year crop rotations, dated conservation practices and water
+use. See [Management and crop rotations](../../README.md#management-and-crop-rotations)
+for the editor workflow and supported operations.
 
 Edit [user_config.json](./user_data/user_config.json) to select inputs. Its `model_setup` section
-controls GIS/weather and input generation; `model_run` controls parameter sets,
-parallel workers and output extraction. `calibration` is reserved for the future
-automatic workflow. Full-line `//` comments explain settings. Both commands use
-this file and validate only their own section. The GUI saves the same sections
+controls GIS, weather and input generation, including optional `reservoirs`
+and `management` assignments. `model_run` controls parameter sets, parallel
+workers and output extraction. `find_behavioral_simulation` selects and
+summarizes runs from a completed ensemble. The GUI saves the same sections
 to a `config.json` in each output/run folder, preserving other sections.
 
 ## Observed data CSV

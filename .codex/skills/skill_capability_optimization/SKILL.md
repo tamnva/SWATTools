@@ -24,7 +24,7 @@ Use this workflow when a task appears repeatedly, an agent repeatedly rediscover
 
 When the user asks for implementation, edit the smallest set of project-local files. Preserve `agent_` and `skill_` names, existing references and unrelated changes. Keep task-specific values in the task or experiment record rather than hard-coding them into a reusable skill.
 
-Validate that each new or changed skill has `name` and `description` frontmatter, each referenced skill path exists, each affected agent TOML parses, and no duplicate skill covers the same trigger with conflicting instructions. Run the skill validator when its naming rules are compatible with the repository convention; if it rejects the required `skill_` prefix, perform the equivalent frontmatter and reference checks manually and report that limitation.
+Update [project routing](../../../AGENTS.md) when agent ownership changes. From the repository root run `python .codex/skills/skill_capability_optimization/scripts/validate.py` (PyYAML). This checks TOML, YAML names and descriptions, local links, and routes, accepting the repository's `skill_` prefix. The generic skill validator rejects underscores. Separately check for overlapping instructions and verify technical claims against the implementation; structural checks do not run agents.
 
 ## Handoff
 
@@ -36,4 +36,4 @@ Report:
 - agents that received the skill and why;
 - validation performed and remaining uncertainty.
 
-Do not commit, push, delete, or rewrite history as part of capability optimization. Use `agent_git` only when the user separately requests Git operations.
+Preserve unrelated changes. When consolidating or retiring an agent or skill, migrate its useful guidance and update incoming references. Keep Git operations separate unless requested.

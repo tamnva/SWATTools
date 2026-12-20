@@ -13,6 +13,7 @@ import streamlit as st
 from pyproj import Geod
 from streamlit_folium import st_folium
 
+from SWATTools.gui.app_support import workflow_sidebar_step
 from SWATTools.gui.map_view import compact_map_controls, shapefile_geojson
 from SWATTools.gui.workflow import is_hosted_streamlit
 from SWATTools.run_model.output_catalogue import output_catalogue, output_columns
@@ -89,7 +90,7 @@ def _map(data: dict, layer: str, field: str, grid: pd.DataFrame,
     view = folium.Map(tiles=None, control_scale=True, prefer_canvas=True)
     compact_map_controls(view)
     basemaps = [
-        folium.TileLayer(tiles, name=name, show=name == "OpenStreetMap",
+        folium.TileLayer(tiles, name=name, show=name == "Satellite imagery",
                          class_name="swat-viz-tiles").add_to(view)
         for name, tiles in BASEMAPS.items()
     ]
@@ -169,19 +170,25 @@ def _series(values: pd.Series, label: str) -> None:
         col.metric(title, f"{value:,.4g}")
 
 
+VISUALIZATION_STEPS = ("Choose view", "Select data sources", "Select layer and variable")
+
+
 def render_visualization() -> None:
     """Use setup GIS and the latest successful manual run unless overridden locally."""
     state = st.session_state
-    side = st.sidebar
-    mode = side.segmented_control("View", ["Spatial", "Temporal"], default="Spatial",
+    view_section = workflow_sidebar_step("visualization", 1, VISUALIZATION_STEPS[0], expanded=True)
+    mode = view_section.segmented_control("View", ["Spatial", "Temporal"], default="Spatial",
                                   selection_mode="single", key="viz_mode")
-    layer = side.selectbox("Layer", list(LAYERS), key="viz_layer")
-    shape_name, filename, field = LAYERS[layer]
     setup_folder = state.get("result_folder") or state.get("hru_folder")
-    folder = state.get("hru_folder" if layer == "HRU" else "result_folder")
     run = state.get("calibration_manual_model_dir") if state.get("calibration_manual_result") else None
+    sources = workflow_sidebar_step("visualization", 2, VISUALIZATION_STEPS[1],
+                                    expanded=not (setup_folder and run))
+    display = workflow_sidebar_step("visualization", 3, VISUALIZATION_STEPS[2], expanded=True)
+    layer = display.selectbox("Layer", list(LAYERS), key="viz_layer")
+    shape_name, filename, field = LAYERS[layer]
+    folder = state.get("hru_folder" if layer == "HRU" else "result_folder")
     if not is_hosted_streamlit():
-        with side.expander("Data sources", expanded=not (setup_folder and run)):
+        with sources:
             shared_folder = st.text_input(
                 "Setup shapefile folder", key="viz_folder",
                 placeholder=str(setup_folder or "Path to setup GIS folder"),
@@ -189,6 +196,8 @@ def render_visualization() -> None:
             ).strip()
             folder = shared_folder or folder or setup_folder
             run = st.text_input("Completed TxtInOut folder", str(run or ""), key=f"viz_run_{run}")
+    else:
+        sources.caption("Uses GIS from Model setup and the latest completed manual Calibration run.")
     if not folder or not run:
         st.info("Create the watershed maps in Model setup and complete a manual run in Calibration.")
         return
@@ -202,8 +211,8 @@ def render_visualization() -> None:
             st.warning("No measurements were printed for this layer.")
             return
         default = "flow_out_cms" if layer == "River reach" else "precip_mm"
-        name = side.selectbox("Variable", names, index=names.index(default) if default in names else 0,
-                              key=f"viz_variable_{layer}", format_func=lambda x: catalogue[filename, x].label)
+        name = display.selectbox("Variable", names, index=names.index(default) if default in names else 0,
+                                 key=f"viz_variable_{layer}", format_func=lambda x: catalogue[filename, x].label)
         variable = catalogue[filename, name]
         label = name + (f" ({variable.unit})" if variable.unit else "")
         data = _features(shapes, tuple(shapes.with_suffix(ext).stat().st_mtime_ns
@@ -216,9 +225,9 @@ def render_visualization() -> None:
         st.caption(f"**{variable.description.capitalize()}**  ·  {label}  ·  "
                    f"{grid.index[0]:%d %b %Y} – {grid.index[-1]:%d %b %Y}  ·  "
                    f"{len(grid.columns):,} of {len(ids):,} features with results")
-        side.caption(f"{shape_name}  ·  {filename}  ·  Gray indicates missing output.")
+        display.caption(f"{shape_name}  ·  {filename}  ·  Gray indicates missing output.")
         if mode != "Temporal":
-            opacity = side.slider("Result opacity", 0, 100, 100, step=5, format="%d%%",
+            opacity = display.slider("Result opacity", 0, 100, 100, step=5, format="%d%%",
                                   key="viz_opacity")
             dates = grid.index.date.tolist()
             day = st.select_slider("Reporting date", options=dates, key=f"viz_day_{path}",

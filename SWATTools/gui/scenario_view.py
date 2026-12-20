@@ -11,7 +11,7 @@ from zipfile import BadZipFile, ZipFile
 
 import streamlit as st
 
-from SWATTools.gui.app_support import session_zip
+from SWATTools.gui.app_support import session_zip, workflow_sidebar_step
 from SWATTools.gui.management_guide import guide
 from SWATTools.gui.management_view import scenario_management
 from SWATTools.gui.reservoir_view import reservoir_fields
@@ -87,17 +87,24 @@ def _reservoir_label(project: Project, number: int) -> str:
     return f"Reservoir {number} · {location} · {project.files[number].name}"
 
 
+SCENARIO_STEPS = ("Select existing project", "Choose scenario type", "Configure scenario")
+
+
 def render_scenario(disabled: bool) -> None:
     """Export a new scenario or update only reviewed management inputs."""
-    mode = st.sidebar.radio("Scenario type", ["Reservoirs", "Management", "Management guide"],
-                            key="scenario_type", disabled=disabled)
+    source = workflow_sidebar_step("scenario", 1, SCENARIO_STEPS[0], expanded=True)
+    scenario_type = workflow_sidebar_step("scenario", 2, SCENARIO_STEPS[1], expanded=True)
+    mode = scenario_type.radio("Scenario type", ["Reservoirs", "Management", "Management guide"],
+                               key="scenario_type", disabled=disabled)
+    change_section = workflow_sidebar_step("scenario", 3, SCENARIO_STEPS[2], expanded=True)
     # Keep the source widgets mounted while consulting the reference, including ZIP uploads.
     if mode == "Management guide":
-        with st.sidebar.expander("1. Existing project", expanded=False):
+        with source:
             try:
                 _source(disabled)
             except (OSError, ValueError, BadZipFile, RuntimeError) as error:
                 st.error(str(error))
+        change_section.caption("Use the management guide in the main panel.")
         guide("scenario_guide")
         return
     st.subheader("Reservoir scenario" if mode == "Reservoirs" else "Management")
@@ -107,9 +114,10 @@ def render_scenario(disabled: bool) -> None:
         st.caption("Start from existing HRU or water inputs. Assign edits, review the changed files, then save. "
                    "Other inputs and calibration values stay unchanged.")
     try:
-        with st.sidebar.expander("1. Existing project", expanded=True):
+        with source:
             folder, download = _source(disabled)
         if folder is None:
+            change_section.caption("Select an existing project in step 1 to continue.")
             st.info("Choose an existing TxtInOut folder or upload a ZIP containing file.cio and the SWAT inputs.")
             return
         project = read_project(folder)
@@ -120,6 +128,7 @@ def render_scenario(disabled: bool) -> None:
     st.caption(f"{project.figure.name} · Start year {project.year} · {len(project.reaches)} reaches · "
                f"{len(project.reservoirs)} reservoirs")
     if mode == "Management":
+        change_section.caption("Assign, review, and save management changes in the main panel.")
         saved = st.session_state.pop("_management_saved", None)
         if saved and saved[0] == project.folder:
             st.success(f"Updated {saved[1]} file(s) in {project.folder}. Backup: {saved[2]}")
@@ -134,7 +143,7 @@ def render_scenario(disabled: bool) -> None:
         return
 
     key = f"scenario_{project.folder}"
-    with st.sidebar.expander("2. Reservoir change", expanded=True):
+    with change_section:
         action = st.radio("Action", ["Add reservoir", "Remove reservoir"], key=f"{key}_action",
                           disabled=disabled)
         adding = action == "Add reservoir"

@@ -110,7 +110,7 @@ def run_swat_sequential(
     ``parameter_sets`` has a simulation_id column followed by sampled values in
     the same order as the plan's parameter range. The worker TxtInOut folder must
     already be a copy of the source model, with the original SWAT executable.
-    Supports classic-SWAT watout, reach, subbasin and selected-HRU output.
+    Supports classic-SWAT watout, reach, subbasin, reservoir and selected-HRU output.
     """
     work = Path(working_directory)
     model = work / f"TxtInOut_{worker_number}"

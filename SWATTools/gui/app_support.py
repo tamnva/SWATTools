@@ -181,6 +181,12 @@ def clear_generated_outputs() -> None:
     st.session_state.pop("study_map_seed", None)
 
 
+def workflow_sidebar_step(stage: str, number: int, title: str, *, expanded: bool = False):
+    """Create a numbered, collapsible workflow box in the sidebar."""
+    section = st.sidebar.container(key=f"workflow_stage_{stage}_{number}")
+    return section.expander(f"{number}. {title}", expanded=expanded)
+
+
 def select_stage(stage: str) -> None:
     if stage == "about":
         st.session_state["about_panel_open"] = True

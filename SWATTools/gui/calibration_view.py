@@ -15,7 +15,8 @@ from SWATTools.run_model.selection_json import read_selection, selection_json
 from SWATTools.run_model.get_hru_info import get_hru_info
 from SWATTools.run_model.observed_file_names import observed_file_names
 from SWATTools.run_model.output_catalogue import (
-    LOCATIONS, location_ids, normalize_outputs, output_catalogue, validate_outputs, variable_name,
+    LOCATIONS, RESERVOIR_FILES, location_ids, normalize_outputs, output_catalogue, reservoir_file,
+    validate_outputs, variable_name,
 )
 from SWATTools.run_model.behavioral import (
     behavioral_uncertainty_table, read_behavioral_observations, select_behavioral_simulations,
@@ -469,10 +470,20 @@ def _store_outputs(table: pd.DataFrame) -> None:
 def render_calibration_outputs() -> None:
     """Search all source files by variable name, description or unit."""
     st.subheader("Model outputs")
+    folder = Path(st.session_state.get("calibration_txtinout_folder") or "").expanduser()
+    rsv = ""
+    reservoirs: dict[int, str] = {}
+    try:
+        if (folder / "file.cio").is_file():
+            rsv = reservoir_file(folder)
+            reservoirs = _location_options(rsv, folder)
+    except (OSError, ValueError) as error:
+        st.warning(f"Could not identify routed reservoirs: {error}")
     try:
         table = _individual_outputs(_output_table())
         options = {f"{v.label} · {file}": (file, name)
-                   for (file, name), v in output_catalogue().items()}
+                   for (file, name), v in output_catalogue().items()
+                   if file not in RESERVOIR_FILES or (reservoirs and file == rsv)}
     except (OSError, ValueError, KeyError) as error:
         st.error(f"Could not load model outputs: {error}")
         return
@@ -482,13 +493,12 @@ def render_calibration_outputs() -> None:
         placeholder="Type a name, process or unit, e.g. flow_out, evapotranspiration or mm",
         key="calibration_variable_search", disabled=busy,
     )
-    if choice:
+    if choice and choice in options:
         file, name = options[choice]
         locations = [""]
         if file in LOCATIONS:
-            folder = Path(st.session_state.get("calibration_txtinout_folder") or "").expanduser()
             try:
-                labels = _location_options(file, folder)
+                labels = reservoirs if file in RESERVOIR_FILES else _location_options(file, folder)
             except OSError as error:
                 st.error(f"Could not read model locations: {error}")
                 return

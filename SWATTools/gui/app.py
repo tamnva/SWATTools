@@ -20,8 +20,8 @@ from streamlit_folium import st_folium
 from SWATTools.gui.about_view import render_about
 from SWATTools.gui.basin_editor import basin_editor, handle_basin_action
 from SWATTools.gui.management_view import setup_management, setup_guide
-from SWATTools.gui.scenario_view import render_scenario
-from SWATTools.gui.visualization_view import render_visualization
+from SWATTools.gui.scenario_view import SCENARIO_STEPS, render_scenario
+from SWATTools.gui.visualization_view import VISUALIZATION_STEPS, render_visualization
 
 from SWATTools.gui.map_view import (BasinMapActions, attribute_rows, category_legend,
     add_map_notice, add_outlet_picker, compact_map_controls, dem_bounds, dem_overlay, make_map)
@@ -95,11 +95,17 @@ def main() -> None:
             "5. Management (optional): reservoirs, HRU operations and water use",
             "6. Write SWAT input",
         ))
+        calibration_help = "\n".join(CALIBRATION_STEPS)
+        scenario_help = "\n".join(f"{number}. {label}" for number, label in enumerate(SCENARIO_STEPS, 1))
+        visualization_help = "\n".join(
+            f"{number}. {label}" for number, label in enumerate(VISUALIZATION_STEPS, 1)
+        )
+
         for column, stage, label, help_text in (
             (model, "model", "1. Model setup", model_help),
-            (calibration, "calibration", "2. Calibration", "\n".join(CALIBRATION_STEPS)),
-            (scenario, "scenario", "3. Scenario simulation", "Edit management in an existing TxtInOut or create a scenario copy"),
-            (visualization, "visualization", "4. Visualization", "Explore maps and time series"),
+            (calibration, "calibration", "2. Calibration", calibration_help),
+            (scenario, "scenario", "3. Scenario simulation", scenario_help),
+            (visualization, "visualization", "4. Visualization", visualization_help),
         ):
             column.button(label, key=f"navigate_{stage}",
                           help=help_text,
@@ -179,7 +185,7 @@ def main() -> None:
         "model": "Model setup workflow",
         "calibration": "Calibration workflow",
         "scenario": "Scenario simulation workflow",
-        "visualization": "Visualization",
+        "visualization": "Visualization workflow",
     }[st.session_state["active_stage"]]
     if st.session_state.get("about_panel_open"):
         # Preserve settings owned by widgets while the About view hides them.
@@ -198,8 +204,7 @@ def main() -> None:
         return
     with left:
         st.header(workflow_heading)
-        if active_stage != "visualization":
-            st.caption("Scroll this panel to work through the selected stage.")
+        st.caption("Scroll this panel to work through the selected stage.")
     if st.session_state["active_stage"] != "model":
         # Detach hidden widgets from Streamlit's stale-widget cleanup.
         for key in ("dem_source", "show_reference"):

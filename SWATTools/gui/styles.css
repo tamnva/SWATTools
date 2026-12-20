@@ -178,6 +178,23 @@ body:not(:has(.stVegaLiteChart)) #vg-tooltip-element {display:none !important}
 .st-key-stage_header .stButton button:hover {background:rgba(255,255,255,.13);color:white}
 .st-key-stage_header .stButton button[kind="primary"] {
   background:#f0b45b;color:#173b3b;box-shadow:none}
+/* Keep these shorter help popups below their labels instead of letting
+   Streamlit place them above. The open trigger identifies the portaled tooltip. */
+@supports (top:anchor(bottom)) {
+  .st-key-stage_header :is(.st-key-navigate_scenario,.st-key-navigate_visualization,.st-key-about_button)
+  [data-testid="stTooltipHoverTarget"][aria-describedby] {
+    anchor-name:--swat-header-help;
+  }
+  body:has(.st-key-stage_header :is(.st-key-navigate_scenario,.st-key-navigate_visualization,.st-key-about_button)
+    [data-testid="stTooltipHoverTarget"][aria-describedby])
+  [role="tooltip"]:has(> [data-testid="stTooltipContent"]) {
+    position-anchor:--swat-header-help;
+    top:calc(anchor(bottom) + 10px) !important;
+    left:clamp(.5rem, calc(anchor(center) - 7rem), max(.5rem, calc(100% - 14.5rem))) !important;
+    width:min(14rem, calc(100% - 1rem));
+    transform:none !important;
+  }
+}
 /* Match the Model setup button when its workflow tooltip is open. */
 [data-testid="stTooltipContent"],
 [data-baseweb="tooltip"] > div,

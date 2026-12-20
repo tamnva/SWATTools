@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from .output_catalogue import normalize_outputs, series_stem
+from .output_catalogue import LOCATIONS, normalize_outputs, series_stem
 from SWATTools.run_model.rswat_compat import get_rch_number
 
 
@@ -15,12 +15,12 @@ def observed_file_names(outputs: pd.DataFrame) -> pd.DataFrame:
     """
     columns = ["Variable number", "Output file name", "Variable",
                "Reach/HRU/Subbasin/Reservoir number", "Observed file name"]
-    supported = {"output.rsv", "output.rch", "output.hru", "output.sub", "output.swr"}
+    supported = {*LOCATIONS, "output.swr"}
     rows = []
 
     def append(filename, column, reach):
         number = len(rows) + 1
-        rows.append([number, filename, column, reach, f"{series_stem(column, reach)}.csv"])
+        rows.append([number, filename, column, reach, f"{series_stem(column, reach, filename)}.csv"])
 
     for row in normalize_outputs(outputs).itertuples(index=False):
         filename = row.output_file.strip()

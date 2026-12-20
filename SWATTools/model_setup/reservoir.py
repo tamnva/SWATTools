@@ -5,6 +5,13 @@ from dataclasses import dataclass
 from math import isfinite
 
 
+def _scalar(value: int | float, name: str, description: str) -> str:
+    """Align the comment at column 21 without truncating long values."""
+    token = str(value) if isinstance(value, int) else format(value, ".10g")
+    prefix = token.rjust(16).ljust(20) if len(token) <= 20 else token + "    "
+    return f"{prefix}| {name}: {description}"
+
+
 @dataclass(frozen=True)
 class Reservoir:
     reach: int
@@ -34,23 +41,45 @@ class Reservoir:
     def input_lines(self, start_year: int, *, subbasin: int | None = None,
                     nostep: int = 24, ires_nut: int = 0) -> list[str]:
         """Return .res records for the built-in uncontrolled release (IRESCO=0)."""
-        fields = (
-            ("RES_SUB", subbasin or self.reach), ("MORES", 1), ("IYRES", start_year),
-            ("RES_ESA", self.emergency_area_ha), ("RES_EVOL", self.emergency_volume_m3 / 10_000),
-            ("RES_PSA", self.principal_area_ha), ("RES_PVOL", self.principal_volume_m3 / 10_000),
-            ("RES_VOL", self.initial_volume_m3 / 10_000), ("RES_SED", 0), ("RES_NSED", 0),
-            ("RES_D50", 10), ("RES_K", self.seepage_mm_h), ("IRESCO", 0),
-        )
-        lines = [f"Reservoir at outlet of reach {self.reach}"]
-        lines.extend(f"{value:>16.10g} | {name}" for name, value in fields)
+        lines = [
+            f"Reservoir at outlet of reach {self.reach}",
+            _scalar(subbasin or self.reach, "RES_SUB", "Reservoir subbasin [ID]"),
+            _scalar(1, "MORES", "First operational month [month]"),
+            _scalar(start_year, "IYRES", "First operational year [year]"),
+            _scalar(self.emergency_area_ha, "RES_ESA", "Emergency spillway area [ha]"),
+            _scalar(self.emergency_volume_m3 / 10_000, "RES_EVOL", "Emergency spillway storage [10^4 m3]"),
+            _scalar(self.principal_area_ha, "RES_PSA", "Principal spillway area [ha]"),
+            _scalar(self.principal_volume_m3 / 10_000, "RES_PVOL", "Principal spillway storage [10^4 m3]"),
+            _scalar(self.initial_volume_m3 / 10_000, "RES_VOL", "Initial storage [10^4 m3]"),
+            _scalar(0, "RES_SED", "Initial sediment concentration [mg/L]"),
+            _scalar(0, "RES_NSED", "Normal sediment concentration [mg/L]"),
+            _scalar(10, "RES_D50", "Median sediment diameter [um]"),
+            _scalar(self.seepage_mm_h, "RES_K", "Bed hydraulic conductivity [mm/h]"),
+            _scalar(0, "IRESCO", "Release method [code]"),
+        ]
         zeros = "0 0 0 0 0 0"
         for field in ("OFLOWMX", "OFLOWMN"):
             lines.extend((f"{field} January–June", zeros, f"{field} July–December", zeros))
-        lines.extend((f"{self.release_m3_s:>16.10g} | RES_RR", " " * 13,
-                      "0 | IFLOD1R", "0 | IFLOD2R", "15 | NDTARGR",
-                      "STARG January–June", zeros, "STARG July–December", zeros,
-                      " " * 13, "WURESN January–June", zeros, "WURESN July–December", zeros,
-                      "0 | WURTNF", "0.6 | EVRSV", "0 | OFLOWMN_FPS", "1 | STARG_FPS",
-                      f"{nostep} | NOSTEP", "0 | WEIRC", "0 | WEIRK", "0 | WEIRW",
-                      "0 | ACOEF", "0 | BCOEF", "0 | CCOEF", f"{ires_nut} | IRES_NUT"))
+        lines.extend((
+            _scalar(self.release_m3_s, "RES_RR", "Principal spillway release [m3/s]"),
+            " " * 13,  # RESMONO (A13)
+            _scalar(0, "IFLOD1R", "Non-flood season start [month]"),
+            _scalar(0, "IFLOD2R", "Non-flood season end [month]"),
+            _scalar(15, "NDTARGR", "Time to target storage [days]"),
+            "STARG January–June", zeros, "STARG July–December", zeros,
+            " " * 13,  # RESDAYO (A13)
+            "WURESN January–June", zeros, "WURESN July–December", zeros,
+            _scalar(0, "WURTNF", "Withdrawal return flow [fraction]"),
+            _scalar(0.6, "EVRSV", "Evaporation coefficient [-]"),
+            _scalar(0, "OFLOWMN_FPS", "Minimum outflow [fraction of RES_PVOL]"),
+            _scalar(1, "STARG_FPS", "Target storage [fraction of RES_PVOL]"),
+            _scalar(nostep, "NOSTEP", "Routing steps [steps/day]"),
+            _scalar(0, "WEIRC", "Weir discharge coefficient [-]"),
+            _scalar(0, "WEIRK", "Weir flow factor [m^0.5/step]"),
+            _scalar(0, "WEIRW", "Weir width [m]"),
+            _scalar(0, "ACOEF", "Area-depth coefficient [1/m]"),
+            _scalar(0, "BCOEF", "Linear storage-depth coefficient [1/m]"),
+            _scalar(0, "CCOEF", "Quadratic storage-depth coefficient [1/m2]"),
+            _scalar(ires_nut, "IRES_NUT", "Nutrient equation selection [code]"),
+        ))
         return lines

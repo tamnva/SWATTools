@@ -7,6 +7,10 @@ description: Add or refine research objectives, scenario controls, run status, r
 
 Start at `SWATTools/gui/app.py` and inspect existing workflow and config persistence. Reuse shared model and scoring services. Validate objectives and scenario inputs before running; display outlet, units, dates and baseline ID with results. Distinguish execution errors from valid missed targets. Preserve compatibility with older configs and expose missing backend capabilities accurately. Verify the normal entry point with a small or existing fixture where available. Do not launch agents from ordinary UI controls.
 
+## Post-delineation edits
+
+Use the Model setup map and existing background job. Follow the [GIS editing rules](../skill_swat-gis/SKILL.md). Keep outlet picking separate from split clicks. Preview merge selections locally in the map and validate confirmed commands against the active revision in Python. Publish fresh GIS layers and record undo history only after success. Clear stale selections, HRUs, generated-model state and ID-based assignments. Test click toggles, right-click and visible actions, viewport retention, invalid groups, undo and session export. Check Leaflet interactions in a browser; Streamlit AppTest alone does not run iframe JavaScript.
+
 ## Visualization maps
 
 - Spatial snapshots and the narrower Temporal picker share `_map` in `SWATTools/gui/visualization_view.py`. Folium renders in an iframe: use `compact_map_controls` from `map_view.py` to load `styles.css` there. Scope hover cards to the `swat-viz-tooltip` class, not global tooltip rules or Model setup popups.

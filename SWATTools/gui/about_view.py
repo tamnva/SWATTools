@@ -54,7 +54,7 @@ def render_about() -> None:
     st.markdown(f'''
 <div class="about-cards">
   <article><span class="about-eyebrow">01 / WEB INTERFACE</span><h3>You direct the workflow</h3>
-    <p>A deterministic, user-operated interface for watershed setup and manual SWAT runs.
+    <p>Set up watersheds, edit crop rotations and water management, and run SWAT.
     No autonomous agents are launched here; this interface does not support an agentic framework.</p></article>
   <article><span class="about-eyebrow">02 / LOCAL DEVELOPMENT</span><h3>Explore agentic workflows locally</h3>
     <p>Download or clone SWATTools and run it locally to work with Codex and the repository's
@@ -69,18 +69,19 @@ def render_about() -> None:
     st.link_button("Get SWATTools · source & local setup", "https://github.com/tamnva/SWATTools")
     with st.expander("What is available today & how to use this app", expanded=True):
         st.markdown(
-            "1. **Open 1. Model setup** and follow the numbered substeps in the **left panel** "
-            "to prepare the basin, create HRUs, customize **5. Management** and write SWAT inputs.\n"
-            "2. **Review the right panel** for maps, tables and results.\n"
-            "3. **Open 2. Calibration** to configure inputs and run SWAT with manual parameter values.\n\n"
-            "4. **Open 3. Scenario simulation** to edit reservoirs, crop rotations, HRU settings or dated "
-            "practices. Save management edits to the existing folder with a backup or create a separate copy. "
-            "Search the Management guide for input meanings.\n\n"
-            "**Still in development:** running simulations directly from Scenario. "
-            "The repository's AI agents and agentic workflows "
-            "are also still in development. Model setup supports uncontrolled reservoirs at reach outlets. "
-            "Open Water management to add reservoirs after delineation and customize schedules after creating HRUs. "
-            "Bundled setup data currently cover Germany."
+            "**1. Model setup** — Delineate the basin, create HRUs and write SWAT inputs. "
+            "The bundled setup data cover Germany.\n\n"
+            "- After delineation, open **5. Management → Water management → Reservoirs** "
+            "to add uncontrolled reservoirs at reach outlets.\n"
+            "- After creating HRUs, choose **HRU management** in the same dialog to edit HRU settings, "
+            "build multi-year crop rotations and schedule field operations or dated conservation practices. "
+            "Choose **Water use and routing** for withdrawals, transfers and point sources.\n\n"
+            "**2. Calibration** — Run SWAT with manual parameter values or, on a local installation, "
+            "run and score an ensemble in automatic mode.\n\n"
+            "**3. Scenario simulation** — Edit management in an existing model with a backup or create "
+            "a separate scenario copy. Choose **Reservoirs** for reservoir scenarios. "
+            "Search the **Management guide** for input definitions and limitations. "
+            "Run the prepared scenario from **Calibration**, not directly from this panel."
         )
     st.subheader("Built on shared science")
     st.write("We gratefully acknowledge the model developers, data providers and scientific community behind these resources.")

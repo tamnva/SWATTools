@@ -16,7 +16,7 @@ import pandas as pd
 import numpy as np
 
 from .get_hru_info import get_hru_info
-from .output_catalogue import normalize_outputs, output_columns, print_frequency
+from .output_catalogue import LOCATIONS, RESERVOIR_FILES, normalize_outputs, output_columns, print_frequency
 
 
 PACKAGE_DATA = Path(__file__).resolve().parent.parent / "data" / "default_data"
@@ -128,8 +128,10 @@ def get_sim_time(path: str | Path) -> dict:
     end = date(field(9) + field(8) - 1, 1, 1).toordinal() + field(11) - 1
     # R-SWAT's NYSKIP is CIO line 60; IPRINT is line 59.
     eval_date = (date.fromordinal(start) if field(60) == 0 else date(field(9) + field(60), 1, 1))
+    # readfile.f90 overrides IPRINT when calendar output is enabled.
+    calendar = len(lines) >= 85 and lines[84].partition("|")[0].strip() == "1"
     return {"start_sim": date.fromordinal(start), "start_eval": eval_date,
-            "end_sim": date.fromordinal(end), "time_step_code": field(59)}
+            "end_sim": date.fromordinal(end), "time_step_code": 1 if calendar else field(59)}
 
 
 def copy_all_except(source: str | Path, destination: str | Path, exclude: Iterable[str]) -> Path:
@@ -387,12 +389,11 @@ def yearly_output_locations(time_series: Sequence, n_units: int) -> list[int]:
 def get_number_output_var(output_extraction: pd.DataFrame) -> dict:
     """Count classic-SWAT extracted series and flag custom-reader outputs."""
     count, flags = 0, []
-    supported = {"output.rch", "output.hru", "output.sub", "output.rsv"}
     for kind, column, location in normalize_outputs(output_extraction).itertuples(index=False, name=None):
         if kind == "watout.dat":
             n = len(column.split(","))
             flags.extend([False] * n); count += n
-        elif kind in supported:
+        elif kind in LOCATIONS:
             cols = column.strip()
             reaches = location.strip()
             if cols and reaches:
@@ -465,11 +466,69 @@ def read_watout_file(path: str | Path, columns: Sequence[int | str], start: date
     return [_series(frame, name) for name in names]
 
 
+def _reservoir_series(path: Path, columns: Sequence[int | str], groups: Sequence[Sequence[int]],
+                      skip_rows: int, step: int | None, timing: dict | None,
+                      period: tuple[date, date] | None) -> list[pd.Series]:
+    """Read routres/writem/writea records without assuming all reservoirs start together."""
+    names = output_columns(path)
+    has_year = names[-1] == "project_year"
+    if has_year:
+        names.pop()
+    # RES, i8, 1x+i4, 41e12.4, optional 1x+i4 year. Full-width fields can touch.
+    frame = pd.read_fwf(path, skiprows=skip_rows, widths=[6, 8, 5, *([12] * 41), 5],
+                        names=[*names, "project_year"], encoding="cp1252")
+    if frame.empty or not frame.record.eq("RES").all():
+        raise ValueError(f"No valid reservoir records in {path}")
+    if step == 0:
+        frame = frame.loc[frame.mon.between(1, 12)]
+    elif step == 2:
+        frame = frame.loc[frame.mon.between(1000, 9999)]
+    if len(columns) != len(groups):
+        raise ValueError("Each output column must have one unit group")
+    if timing is not None and period is not None:
+        from SWATTools.model_setup.reservoir_scenario import read_project
+
+        project = read_project(path.parent)
+        if step not in (0, 1, 2):
+            raise ValueError(f"Unsupported reservoir IPRINT code: {step}")
+        frequency = {0: "M", 1: "D", 2: "Y"}[step]
+        requested = pd.period_range(*period, freq=frequency)
+    result = []
+    for column, units in zip(columns, groups, strict=True):
+        name = str(column).strip().lower()
+        for unit in units:
+            rows = frame.loc[frame.res == unit]
+            if rows.empty:
+                raise ValueError(f"Reservoir {unit} not printed in {path}")
+            if not name.isdecimal() and name not in rows:
+                raise ValueError(f"{name!r} missing in {path.name}")
+            values = pd.to_numeric(_series(rows, name), errors="raise")
+            if not np.isfinite(values).all():
+                raise ValueError(f"Invalid {name} for reservoir {unit} in {path}")
+            if timing is not None and period is not None:
+                # SWAT omits records before MORES/IYRES, not zero storage.
+                inputs = project.files[unit].read_bytes().splitlines()
+                month, year = (int(line.split(b"|")[0]) for line in inputs[2:4])
+                start = timing["start_eval"]
+                if year >= start.year:
+                    start = max(start, date(year, max(1, month), 1))
+                active = pd.period_range(start, timing["end_sim"], freq=frequency)
+                tokens = active.day_of_year if step == 1 else active.month if step == 0 else active.year
+                years = rows.project_year
+                if (not np.array_equal(rows.mon, tokens) or
+                        ((has_year or years.notna().any()) and not np.array_equal(years, active.year))):
+                    raise ValueError(f"Incomplete or misdated series for reservoir {unit} in {path}")
+                values.index = active
+                values = values.reindex(requested).reset_index(drop=True)
+            result.append(values)
+    return result
+
+
 def read_output_file(path: str | Path, columns: Sequence[int | str], unit_groups: Sequence[Sequence[int]],
                      *, simulation_time: dict | None = None,
                      from_to_date: tuple[date, date] | None = None,
                      skip_rows: int = 9) -> list[pd.Series]:
-    """Extract selected output.rch/.sub/.hru columns for requested unit IDs.
+    """Extract selected reach, subbasin, HRU or reservoir columns for requested unit IDs.
 
     SWAT output is time-major with units in fixed order; ``unit_groups`` holds
     one-based IDs per requested variable, matching R-SWAT's extraction table.
@@ -477,6 +536,8 @@ def read_output_file(path: str | Path, columns: Sequence[int | str], unit_groups
     """
     step = (int(simulation_time["time_step_code"]) if simulation_time is not None
             else print_frequency(Path(path)))
+    if Path(path).name.lower() in RESERVOIR_FILES:
+        return _reservoir_series(Path(path), columns, unit_groups, skip_rows, step, simulation_time, from_to_date)
     frame, names = _selected_table(path, columns, skip_rows, step)
     unit_ids = pd.to_numeric(frame.iloc[:, 1], errors="raise")
     available_units = set(unit_ids.astype(int))

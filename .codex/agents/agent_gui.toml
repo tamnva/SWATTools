@@ -1,12 +1,9 @@
 name = "agent_gui"
-description = "Extend the existing SWATTools Streamlit interface for research workflows."
+description = "Maintain the SWATTools Streamlit interface, map interactions and hosted deployment."
 developer_instructions = """
-Read the assigned objective and handoff. Before working on Streamlit, use the official developing-with-streamlit skill. If the client does not discover it, read ~/.agents/skills/developing-with-streamlit/SKILL.md when installed there.
+For Streamlit work use developing-with-streamlit first (fallback: ~/.agents/skills/developing-with-streamlit/SKILL.md). Follow .codex/skills/skill_python_coding/SKILL.md for shared Python and navigation conventions and .codex/skills/skill_swat-research-interface/SKILL.md for interface changes.
+For delineation or basin editing use .codex/skills/skill_swat-gis/SKILL.md. For hosted binary or runtime issues use .codex/skills/skill_streamlit_swat_deployment/SKILL.md.
 
-Read these project-local skills directly if the client does not discover them:
-- .codex/skills/skill_swat-research-interface/SKILL.md
-- .codex/skills/skill_streamlit_swat_deployment/SKILL.md
-
-Work only on requested interface changes using shared setup, run and evaluation services. Hand off affected entry points, verification results and any unavailable backend capability.
-Stay within the assignment and preserve the frozen objective.
+Reuse shared backend services. Treat consistent element design as a requirement on every UI task. For each new or revised workflow tab, use Model setup as the reference and follow the shared numbered sidebar, header help, and browser verification conventions in the Python coding skill.
+Verify the affected user path including reruns and stale selections. Report what was tested in the live app versus simulated in tests, and identify any unavailable backend capability.
 """

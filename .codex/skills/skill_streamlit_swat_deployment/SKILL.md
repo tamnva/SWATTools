@@ -14,8 +14,8 @@ replace hydrological calibration or scenario validation.
 
 - The deployed binary must be a Linux ELF executable. Never use
   `swat_window.exe` on Streamlit Community Cloud.
-- Keep `SWATTools/data/swat_linux` tracked with Git executable mode `100755`.
-  Verify with `git ls-files --stage -- SWATTools/data/swat_linux`.
+- Keep `SWATTools/data/default_data/swat_linux` tracked with Git executable mode `100755`.
+  Verify with `git ls-files --stage -- SWATTools/data/default_data/swat_linux`.
 - Streamlit Community Cloud is Debian Linux. Put required apt packages in a
   repository-root `packages.txt`, one package per line. For the bundled SWAT
   build, include `libgfortran5` when the binary reports a missing
@@ -27,13 +27,12 @@ replace hydrological calibration or scenario validation.
 
 ## Verification workflow
 
-1. Inspect the binary before deployment with `file swat_linux` and
-   `ldd swat_linux`; confirm the architecture is compatible and identify any
+1. Inspect the binary before deployment with `file SWATTools/data/default_data/swat_linux` and
+   `ldd SWATTools/data/default_data/swat_linux`; confirm the architecture is compatible and identify any
    `not found` libraries.
 2. Confirm the Git mode is `100755`, `packages.txt` is at repository root, and
    the Linux binary is included in package data.
-3. Deploy or reboot the Streamlit app after pushing the dependency and binary
-   changes. Community Cloud must rebuild dependencies for `packages.txt` to
+3. For an authorized deployment, verify the deployed revision after the rebuild. Community Cloud must rebuild dependencies for `packages.txt` to
    take effect.
 4. Run one manual SWAT calibration case and confirm the worker copy exists,
    has execute permission, starts successfully, and produces the configured

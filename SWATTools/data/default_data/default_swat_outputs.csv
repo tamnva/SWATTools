@@ -177,6 +177,50 @@ output.hru,lno3_kg_ha,lateral nitrate,kg/ha
 output.hru,gw_q_d_mm,deep groundwater flow,mm
 output.hru,latqcnt_mm,lateral flow contribution,mm
 output.hru,tvap_kg_ha,phosphorus in crack flow,kg/ha
+output.rsv,record,record label,
+output.rsv,res,reservoir identifier,
+output.rsv,mon,"julian day, month or year",
+output.rsv,volume_m3,reservoir storage volume,m3
+output.rsv,flow_in_cms,reservoir inflow,m3/s
+output.rsv,flow_out_cms,reservoir outflow,m3/s
+output.rsv,precip_m3,precipitation on reservoir,m3
+output.rsv,evap_m3,reservoir evaporation,m3
+output.rsv,seepage_m3,reservoir seepage,m3
+output.rsv,sed_in_tons,reservoir sediment inflow,tons
+output.rsv,sed_out_tons,reservoir sediment outflow,tons
+output.rsv,sed_conc_ppm,reservoir sediment concentration,ppm
+output.rsv,orgn_in_kg,reservoir organic nitrogen inflow,kg
+output.rsv,orgn_out_kg,reservoir organic nitrogen outflow,kg
+output.rsv,res_orgn_ppm,reservoir organic nitrogen concentration,ppm
+output.rsv,orgp_in_kg,reservoir organic phosphorus inflow,kg
+output.rsv,orgp_out_kg,reservoir organic phosphorus outflow,kg
+output.rsv,res_orgp_ppm,reservoir organic phosphorus concentration,ppm
+output.rsv,no3_in_kg,reservoir nitrate inflow,kg
+output.rsv,no3_out_kg,reservoir nitrate outflow,kg
+output.rsv,res_no3_ppm,reservoir nitrate concentration,ppm
+output.rsv,no2_in_kg,reservoir nitrite inflow,kg
+output.rsv,no2_out_kg,reservoir nitrite outflow,kg
+output.rsv,res_no2_ppm,reservoir nitrite concentration,ppm
+output.rsv,nh3_in_kg,reservoir ammonia inflow,kg
+output.rsv,nh3_out_kg,reservoir ammonia outflow,kg
+output.rsv,res_nh3_ppm,reservoir ammonia concentration,ppm
+output.rsv,minp_in_kg,reservoir mineral phosphorus inflow,kg
+output.rsv,minp_out_kg,reservoir mineral phosphorus outflow,kg
+output.rsv,res_minp_ppm,reservoir mineral phosphorus concentration,ppm
+output.rsv,chla_in_kg,reservoir chlorophyll a inflow,kg
+output.rsv,chla_out_kg,reservoir chlorophyll a outflow,kg
+output.rsv,secchi_depth_m,reservoir Secchi depth,m
+output.rsv,pest_in_mg,reservoir pesticide inflow,mg
+output.rsv,reactpst_mg,reservoir pesticide degradation,mg
+output.rsv,volpst_mg,reservoir pesticide volatilization,mg
+output.rsv,settlpst_mg,reservoir pesticide settling,mg
+output.rsv,resusp_pst_mg,reservoir pesticide resuspension,mg
+output.rsv,diffusepst_mg,reservoir pesticide diffusion,mg
+output.rsv,reacbedpst_mg,reservoir bed pesticide degradation,mg
+output.rsv,burypst_mg,reservoir pesticide burial,mg
+output.rsv,pest_out_mg,reservoir pesticide outflow,mg
+output.rsv,pstcncw_mg_m3,reservoir water pesticide concentration,mg/m3
+output.rsv,pstcncb_mg_m3,reservoir sediment pesticide concentration,mg/m3
 watout.dat,year,calendar year,
 watout.dat,day,julian day,
 watout.dat,step,time step,

@@ -32,7 +32,9 @@ def normalize_outputs(table: pd.DataFrame) -> pd.DataFrame:
     return table.loc[~table.eq("").all(axis=1)].reset_index(drop=True)
 
 
-LOCATIONS = {"output.rch": "reach", "output.sub": "subbasin", "output.hru": "hru"}
+RESERVOIR_FILES = ("output.rsv", "output2.rsv")
+LOCATIONS = {"output.rch": "reach", "output.sub": "subbasin", "output.hru": "hru",
+             **{file: "reservoir" for file in RESERVOIR_FILES}}
 CATALOGUE = Path(__file__).resolve().parents[1] / "data" / "default_data" / "default_swat_outputs.csv"
 
 
@@ -52,13 +54,17 @@ class Variable:
 def _layout() -> dict[tuple[str, str], Variable]:
     """Preserve the Fortran writer order, including unlabelled metadata fields."""
     with CATALOGUE.open(encoding="utf-8", newline="") as stream:
-        return {(r["output_file"], r["column_name"]): Variable(
+        layout = {(r["output_file"], r["column_name"]): Variable(
             r["column_name"], r["description"], r["unit"]) for r in csv.DictReader(stream)}
+    layout.update({("output2.rsv", name): v for (file, name), v in layout.items() if file == "output.rsv"})
+    return layout
 
 
 def _parts(filename: str) -> tuple[list[str], list[str]]:
     names = [name for file, name in _layout() if file == filename]
     last = "step" if filename == "watout.dat" else "area_km2"
+    if filename in RESERVOIR_FILES:
+        last = "mon"
     split = names.index(last) + 1
     return names[:split], names[split:]
 
@@ -86,10 +92,33 @@ def print_frequency(path: Path) -> int | None:
     return step
 
 
+def project_mode(folder: Path) -> int:
+    """ISPROJ selects the reservoir writer and optional year suffix."""
+    cio = folder / "file.cio"
+    if not cio.is_file():
+        return 0
+    lines = cio.read_text(encoding="cp1252").splitlines()
+    for line in lines:
+        value, _, comment = line.partition("|")
+        if comment.partition(":")[0].strip().lower() == "isproj":
+            return int(value.strip())
+    return int(lines[54].partition("|")[0].strip() or 0) if len(lines) >= 55 else 0
+
+
+def reservoir_file(folder: Path) -> str:
+    """The primary file has only headings for special project runs."""
+    return "output2.rsv" if project_mode(folder) == 1 else "output.rsv"
+
+
 def output_columns(path: Path) -> list[str]:
     """Use table order and readfile.f90 print switches, never output headings."""
     filename = path.name.lower()
     prefix, fields = _parts(filename)
+    if filename in RESERVOIR_FILES:
+        # routres prints a Julian day even with ICALEN, and always adds the year.
+        if print_frequency(path) == 1 or project_mode(path.parent) == 2:
+            fields.append("project_year")
+        return prefix + fields
     cio = path.with_name("file.cio")
     if filename == "watout.dat" or not cio.is_file():
         return prefix + fields
@@ -134,6 +163,12 @@ def _routing_lines(folder: Path) -> list[str]:
 
 def location_ids(filename: str, folder: Path) -> set[int]:
     """Return selectable model IDs, without relying on previous simulation results."""
+    if filename in RESERVOIR_FILES:
+        from SWATTools.model_setup.reservoir_scenario import read_project
+
+        if filename != reservoir_file(folder) or not (folder / "file.cio").is_file():
+            return set()
+        return set(read_project(folder).reservoirs)
     if filename == "output.hru":
         return set(get_hru_info(folder)["hru_number"].astype(int))
     suffix = ".rte" if filename == "output.rch" else ".sub"
@@ -146,10 +181,11 @@ def location_ids(filename: str, folder: Path) -> set[int]:
     return ids & active if active else ids
 
 
-def series_stem(column: str, location: int | float | None) -> str:
+def series_stem(column: str, location: int | float | None, filename: str = "") -> str:
     """Shared basename for observations and per-worker output files."""
     suffix = "outlet" if location is None else str(int(location))
-    return f"{column.lower()}_{suffix}"
+    prefix = "rsv_" if filename in RESERVOIR_FILES else ""
+    return f"{prefix}{column.lower()}_{suffix}"
 
 
 def validate_outputs(table: pd.DataFrame, model: str | Path) -> pd.DataFrame:
@@ -164,8 +200,8 @@ def validate_outputs(table: pd.DataFrame, model: str | Path) -> pd.DataFrame:
     locations: dict[str, set[int]] = {}
     seen: dict[str, int] = {}
 
-    def check_stem(column: str, location: int | None, row: int) -> None:
-        stem = series_stem(column, location)
+    def check_stem(filename: str, column: str, location: int | None, row: int) -> None:
+        stem = series_stem(column, location, filename)
         if stem in seen:
             raise ValueError(f"output_extraction row {row}: duplicate filename {stem}_worker_1.csv "
                              f"also requested by row {seen[stem]}. Choose distinct variables or locations.")
@@ -176,6 +212,8 @@ def validate_outputs(table: pd.DataFrame, model: str | Path) -> pd.DataFrame:
         if file not in LOCATIONS and file != "watout.dat":
             raise ValueError(f"{context}: unknown output_file. Choose {', '.join(LOCATIONS)} or watout.dat.")
         if file not in layouts:
+            if file in RESERVOIR_FILES and file != reservoir_file(folder):
+                raise ValueError(f"{context}: ISPROJ requires {reservoir_file(folder)}.")
             layouts[file] = output_columns(folder / file)
         layout = layouts[file]
         columns = [name.strip().lower() for name in names.split(",")]
@@ -193,7 +231,7 @@ def validate_outputs(table: pd.DataFrame, model: str | Path) -> pd.DataFrame:
             if routing and not any(line.strip().lower() == file for line in routing):
                 raise ValueError(f"{context}: output_file is not enabled in the routing file.")
             for name in columns:
-                check_stem(name, None, index)
+                check_stem(file, name, None, index)
             continue
         groups = ids.split("*")
         if len(groups) != len(columns):
@@ -209,7 +247,7 @@ def validate_outputs(table: pd.DataFrame, model: str | Path) -> pd.DataFrame:
                 if int(match[1]) not in locations[file]:
                     raise ValueError(f"{context}: unknown location {token!r}; "
                                      f"no such {LOCATIONS[file]} in {folder}.")
-                check_stem(name, int(match[1]), index)
+                check_stem(file, name, int(match[1]), index)
     return table
 
 

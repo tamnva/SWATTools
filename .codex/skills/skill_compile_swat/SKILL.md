@@ -15,6 +15,26 @@ Use the package entry points below; the workflow does not depend on scripts in t
 
 For baseline/scenario comparisons, preserve original inputs and keep forcing, dates, output settings and paired parameter values identical except for the declared intervention. Reuse the accepted parameter table via `model_run.input_parameters.from_input_file.parameter_file` with matching selection columns. Compare common outputs; keep intervention-only series separate. See [pairing checks](../skill_scenario-diagnosis/SKILL.md).
 
+## Extracting calibration targets
+
+Resolve each `(output_file, column_name, location)` with `SWATTools/run_model/output_catalogue.py` and `SWATTools/data/default_data/default_swat_outputs.csv`. Validate selections against the prepared model and check actual output headers, print frequency, enabled processes and records. Catalogue membership alone does not establish that the run produced the quantity.
+
+| Quantity | File and column | Location |
+|---|---|---|
+| Routed discharge (m³/s) | `output.rch` / `flow_out_cms` | Reach |
+| Sediment outflow (tons) | `output.rch` / `sed_out_tons` | Reach |
+| Actual evapotranspiration (mm) | `output.sub` / `et_mm` | Subbasin |
+| End-of-period soil water (mm) | `output.hru` / `sw_end_mm` | HRU |
+| Storage (m³) | `output.rsv` / `volume_m3` | Reservoir; see below |
+
+Keep a mapping from each observed series to its physical location, selection, extracted filename and simulation ID. Match worker `parameterset` to `simulation_id`, not worker number. If a quantity is absent, check the writer and extraction support before proposing a documented derivation or code change. Never silently substitute a proxy. See [calibration](../skill_swat-calibration/SKILL.md) for observation matching and scoring.
+
+## Interrupted setup and unchanged replay
+
+For a setup produced by `setup_model_from_config`, check the setup root's `manifest.json`, its `model` path, `file.cio` and referenced weather coverage before resuming. GIS files alone do not prove completion. If incomplete, preserve the partial directory and rerun setup in a fresh empty destination, rebasing relative inputs if the config moved. An externally prepared TxtInOut need not have this manifest.
+
+To replay frozen inputs, set `model_run.model_dir` to the actual winning model, not a worker's last run. Use the same executable and output selection, a new output directory, `"parameters": []` instead of a parameter selection, and `"input_parameters": {"random_LHS": {"n_parameter_sets": 1, "seed": 1}}`. This requests one run with no parameter changes. Check completion and compare the extracted dates and values with the saved run.
+
 ## Reservoir extraction
 
 - Check active routing command 3 IDs with `read_project(model_dir).reservoirs`. A reach number, a stray `.res` input or a header-only `output.rsv` is not evidence of an active reservoir. Request reservoir series only for scenarios containing those IDs.

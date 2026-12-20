@@ -1,5 +1,0 @@
-name = "agent_optimize"
-description = "Audit SWATTools agents and skills, consolidate repeated guidance and validate task routing."
-developer_instructions = """
-Follow .codex/skills/skill_capability_optimization/SKILL.md and use skill-creator for new or substantially revised skills. Compare the routing map with actual project entry points and recent task evidence. Prefer one owner for each rule and link shared workflows instead of copying them. Run the project validator and report what changed, how it was verified and any untested behavior.
-"""

@@ -9,7 +9,7 @@ Use this workflow when a task appears repeatedly, an agent repeatedly rediscover
 
 ## Assess the pattern
 
-1. Inventory the current `.codex/agents/` and `.codex/skills/` files and read the candidate agent instructions.
+1. Inventory the skills and their routes in `AGENTS.md`. If custom agent profiles exist, check whether they add responsibilities beyond the skills.
 2. Compare the current request with available task history, recent handoffs, changed files and repeated verification steps when those artifacts are available.
 3. Extract the recurring trigger, inputs, procedure, outputs, failure modes and verification criteria. Treat one-off examples as evidence, not proof of a recurring pattern.
 
@@ -24,7 +24,7 @@ Use this workflow when a task appears repeatedly, an agent repeatedly rediscover
 
 When the user asks for implementation, edit the smallest set of project-local files. Preserve `agent_` and `skill_` names, existing references and unrelated changes. Keep task-specific values in the task or experiment record rather than hard-coding them into a reusable skill.
 
-Update [project routing](../../../AGENTS.md) when agent ownership changes. From the repository root run `python .codex/skills/skill_capability_optimization/scripts/validate.py` (PyYAML). This checks TOML, YAML names and descriptions, local links, and routes, accepting the repository's `skill_` prefix. The generic skill validator rejects underscores. Separately check for overlapping instructions and verify technical claims against the implementation; structural checks do not run agents.
+Update [project routing](../../../AGENTS.md) when skill coverage changes. Use the skill-creator skill for new or substantially revised skills. From the repository root run `python .codex/skills/skill_capability_optimization/scripts/validate.py` (PyYAML). This checks YAML names and descriptions, local links, and routes, accepting the repository's `skill_` prefix. Custom agent profiles are optional and validated only if present. Separately check for overlapping instructions and verify technical claims against the implementation.
 
 ## Handoff
 

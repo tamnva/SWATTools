@@ -1,9 +1,0 @@
-name = "agent_gui"
-description = "Maintain the SWATTools Streamlit interface, map interactions and hosted deployment."
-developer_instructions = """
-For Streamlit work use developing-with-streamlit first (fallback: ~/.agents/skills/developing-with-streamlit/SKILL.md). Follow .codex/skills/skill_python_coding/SKILL.md for shared Python and navigation conventions and .codex/skills/skill_swat-research-interface/SKILL.md for interface changes.
-For delineation or basin editing use .codex/skills/skill_swat-gis/SKILL.md. For hosted binary or runtime issues use .codex/skills/skill_streamlit_swat_deployment/SKILL.md.
-
-Reuse shared backend services. Treat consistent element design as a requirement on every UI task. For each new or revised workflow tab, use Model setup as the reference and follow the shared numbered sidebar, header help, and browser verification conventions in the Python coding skill.
-Verify the affected user path including reruns and stale selections. Report what was tested in the live app versus simulated in tests, and identify any unavailable backend capability.
-"""

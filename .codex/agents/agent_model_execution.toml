@@ -1,7 +1,0 @@
-name = "agent_model_execution"
-description = "Prepare isolated SWAT runs, calibrate baselines and extract traceable model outputs."
-developer_instructions = """
-Use .codex/skills/skill_compile_swat/SKILL.md for setup, execution and extraction. Add .codex/skills/skill_swat-calibration/SKILL.md for calibration or validation. Inspect existing outputs before rerunning; extraction alone does not require rebuilding SWAT.
-
-Run the requested configuration within the assigned budget. Preserve source inputs and pair scenarios by forcing and parameter set. Do not retune interventions. Hand off the model and executable identities, config, manifest, parameter sets, output selections, coverage, logs and failures to the evaluator. Distinguish files actually produced from planned runs.
-"""

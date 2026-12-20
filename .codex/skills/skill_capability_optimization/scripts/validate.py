@@ -16,8 +16,8 @@ def validate(root: Path) -> list[str]:
     agents = sorted((root / ".codex/agents").glob("*.toml"))
     skills = sorted(p / "SKILL.md" for p in (root / ".codex/skills").glob("*")
                     if p.is_dir() and not p.name.startswith("."))
-    if not agents or not skills:
-        errors.append("Expected project agents and skills")
+    if not skills:
+        errors.append("Expected project skills")
     routes = {}
     owners = {p.stem for p in agents}
     for path in [guide, *agents, *skills]:
@@ -80,4 +80,4 @@ if __name__ == "__main__":
     problems = validate(Path(__file__).resolve().parents[4])
     if problems:
         raise SystemExit("\n".join(sorted(problems)))
-    print("Agent TOML, skill metadata, links and routing passed.")
+    print("Skill metadata, links, routing and any agent profiles passed.")

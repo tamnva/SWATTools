@@ -5,7 +5,7 @@ description: Build, execute and extract baseline and scenario runs through SWATT
 
 # Compile and run SWAT
 
-Use the package entry points below; the workflow does not depend on scripts in the test directory.
+Use the package entry points below; the workflow does not depend on scripts in the test directory. Inspect existing outputs before rerunning; extraction alone does not require rebuilding SWAT.
 
 1. **Prepare the model.** If the experiment already has a prepared TxtInOut, use it as the source. Otherwise call `SWATTools.model_setup.setup_model_from_config(config_file)` or run `python -m SWATTools.model_setup --config <config>`. Set `model_run.model_dir` to the prepared folder containing `file.cio`; for a new setup, use the returned manifest's `model` path. Setup does not update the run section automatically.
 2. **Select the executable.** Set `model_run.swat_executable` to the verified binary. When a new build is required, use `SWATTools.compile_model.compile_swat` with an explicit, experiment-specific `output` path so the bundled binary is preserved.

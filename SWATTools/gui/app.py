@@ -5,6 +5,7 @@ from datetime import date
 import shutil
 import tempfile
 from dataclasses import replace
+from inspect import signature as inspect_signature
 from pathlib import Path
 from uuid import uuid4
 
@@ -17,11 +18,12 @@ from pyproj import Geod, Transformer
 from shapely.geometry import shape
 from streamlit_folium import st_folium
 from SWATTools.gui.about_view import render_about
+from SWATTools.gui.basin_editor import basin_editor, handle_basin_action
 from SWATTools.gui.management_view import setup_management, setup_guide
 from SWATTools.gui.scenario_view import render_scenario
 from SWATTools.gui.visualization_view import render_visualization
 
-from SWATTools.gui.map_view import (attribute_rows, category_legend,
+from SWATTools.gui.map_view import (BasinMapActions, attribute_rows, category_legend,
     add_map_notice, add_outlet_picker, compact_map_controls, dem_bounds, dem_overlay, make_map)
 from SWATTools.gui.calibration_view import (CALIBRATION_STEPS, initialize_calibration_defaults,
     render_calibration_sidebar, render_calibration_content)
@@ -270,8 +272,12 @@ def main() -> None:
             key="create_network_button",
         )
     with left.container(key=f"workflow_stage_3_{'done' if workflow_done[2] else 'active' if active_workflow_step == 3 else 'inactive'}"):
+        # Older supported Streamlit versions cannot report whether an expander is open.
+        outlet_tracking = ({"key": "outlet_stage_open", "on_change": "rerun"}
+                           if "on_change" in inspect_signature(st.expander).parameters else {})
         outlet_section = st.expander(
             "3. Select outlet and delineate basin", expanded=active_workflow_step == 3,
+            **outlet_tracking,
         )
     with outlet_section:
         radius = (float(st.session_state["snap_m"]) if use_default_data else
@@ -377,6 +383,7 @@ def main() -> None:
     river_controls = river_section.container()
     outlet_controls = outlet_section.container()
     delineation_controls = outlet_section.container()
+    basin_edit_controls = outlet_section.container()
     hru_controls = hru_section.container()
     swat_controls = swat_section.container()
 
@@ -558,20 +565,58 @@ def main() -> None:
 
     with right:
         selected_outlet = st.session_state["outlet"]
+        lat, lon = selected_outlet or (0.0, 0.0)
+        current_delineation = (str(dem.resolve()) if dem else dem_text.strip(),
+                               float(lon), float(lat), float(area), float(radius),
+                               str(output_root))
+        delineation_ready = (st.session_state["result_folder"] is not None and
+                             st.session_state.get("delineation_request") == current_delineation)
+        mode, highlighted, marker = "View", (), None
+        network = gis_root / "riv1.shp"
+        if not st.session_state.get("edited_basins") or not network.is_file():
+            network = None
+        editing_available = (delineation_ready
+                             and "subbasin_outlets" in st.session_state["delineation_summary"]
+                             and (not outlet_tracking or outlet_section.open))
+        if editing_available:
+            with basin_edit_controls:
+                mode, highlighted, marker = basin_editor(st.session_state["result_folder"],
+                                                         current_delineation, job_running, network=network)
         view = make_map(bounds, st.session_state["result_folder"], selected_outlet,
-                     elevation_layer=elevation_layer, hru_folder=st.session_state["hru_folder"],
-                     river_lines=lines if network_created else None)
+                        elevation_layer=elevation_layer,
+                        hru_folder=st.session_state["hru_folder"] if mode == "View" else None,
+                        river_lines=lines if network_created and mode == "View" else None,
+                        show_all_rivers=not (delineation_ready and st.session_state.get("edited_basins")),
+                        selected_basins=highlighted, split_network=network if mode == "Split" else None,
+                        merging=mode == "Merge", fit_extent=not delineation_ready)
+        if marker:
+            folium.Marker(marker, tooltip="Proposed split", icon=folium.Icon(color="orange")).add_to(view)
         if step_notice:
             add_map_notice(view, step_notice)
-        if preview_ready and lines:
+        if preview_ready and lines and mode == "View":
             add_outlet_picker(view)
         if preview_ready and network_created and not lines:
             centered_alert("No connected channels. Reduce the stream threshold or enlarge the study area.", "warning")
-        map_state = st_folium(view, height=740, width=None, key=f"delineation_{signature}",
-            returned_objects=[],
+        revision = st.session_state.get("basin_revision", "")
+        if delineation_ready:
+            BasinMapActions("View" if job_running else mode, revision,
+                            st.session_state.get("basin_view_id", revision),
+                            st.session_state["delineation_summary"].get("receiving_cells", []),
+                            bool(marker), bounds).add_to(view)
+        map_state = st_folium(view, height=740, width=None, key=f"delineation_{signature}_{revision}_{mode}",
+            returned_objects=["last_clicked"] if mode == "Split" else [],
         )
+        if editing_available and map_state and map_state.get("basin_action"):
+            handle_basin_action(map_state["basin_action"], mode, st.session_state["result_folder"],
+                                current_delineation, job_running, network)
+        if mode == "Split" and not job_running and map_state and map_state.get("last_clicked"):
+            click = map_state["last_clicked"]
+            candidate = (revision, float(click["lng"]), float(click["lat"]))
+            if candidate != st.session_state.get("basin_split_click"):
+                st.session_state["basin_split_click"] = candidate
+                st.rerun()
         clicked = map_state.get("outlet_candidate") if map_state else None
-        if clicked and preview_ready and lines:
+        if mode == "View" and clicked and preview_ready and lines and not job_running:
             new_outlet = (float(clicked["lat"]), float(clicked["lng"]))
             if new_outlet != st.session_state.get("last_map_click"):
                 st.session_state["last_map_click"] = new_outlet
@@ -585,19 +630,17 @@ def main() -> None:
         if elevation_layer is not None:
             low, high = elevation_layer[2]
             st.caption(f"Use the map layer control to show/hide **Elevation** (colors span approximately {low:,.0f}-{high:,.0f} m).")
-        if st.session_state["hru_folder"] and (st.session_state["hru_folder"] / "hrus.shp").exists():
+        if mode == "View" and st.session_state["hru_folder"] and (st.session_state["hru_folder"] / "hrus.shp").exists():
             category_legend(st.session_state["hru_folder"], slope_threshold)
     with outlet_controls.container():
-        st.caption("Right-click near a blue channel, then choose Select outlet here to snap it to the network.")
-        selected_outlet = st.session_state["outlet"]
-        lat, lon = selected_outlet or (0.0, 0.0)
+        if mode == "View":
+            st.caption("Right-click near a blue channel, then choose Select outlet here to snap it to the network.")
         if selected_outlet:
             st.write(f"{lat:.6f}°, {lon:.6f}°")
         elif st.session_state.get("last_map_click"):
             centered_alert("No channel near that point. Right-click closer to a blue line and confirm.", "warning")
-        current_delineation = (str(dem.resolve()) if dem else dem_text.strip(),
-                               float(lon), float(lat), float(area), float(radius),
-                               str(output_root))
+        if st.session_state.get("edited_basins") and delineation_ready:
+            st.caption("Delineating again restores the automatic subbasin boundaries.")
         if delineation_controls.button("Delineate basin", type="primary", width="stretch",
                                        disabled=dem is None or selected_outlet is None or job_running):
             destination = gis_root
@@ -618,8 +661,6 @@ def main() -> None:
                 request=current_delineation,
             )
             st.rerun()
-        delineation_ready = (st.session_state["result_folder"] is not None and
-                             st.session_state.get("delineation_request") == current_delineation)
         if st.session_state["result_folder"]:
             if delineation_ready:
                 if st.session_state["delineation_summary"].get("touches_dem_edge"):
@@ -687,8 +728,9 @@ def main() -> None:
         with management_controls.container():
             reservoirs, management = setup_management(
                 folder, database, hyras_start_year or current_year, hyras_end_year or current_year,
-                model_inputs.reservoirs if model_inputs else (),
-                model_inputs.management if model_inputs else (), job_running, hru_ready=hru_ready,
+                model_inputs.reservoirs if model_inputs and not st.session_state.get("edited_basins") else (),
+                model_inputs.management if model_inputs and not st.session_state.get("edited_basins") else (),
+                job_running, hru_ready=hru_ready,
             )
     if not folder or not hru_ready:
         swat_controls.info("Delineate the basin and overlay HRUs before generating SWAT input files.")
@@ -727,6 +769,8 @@ def main() -> None:
                     soil=dem_dataset_path(Path(soil_text).expanduser()).resolve(),
                     outlet_lon=float(lon), outlet_lat=float(lat),
                     subbasin_area_km2=float(area), snap_radius_m=float(radius),
+                    subbasin_outlets=(tuple(st.session_state["delineation_summary"]["subbasin_outlets"])
+                                      if st.session_state.get("edited_basins") else ()),
                     slope_threshold_percent=float(slope_threshold),
                     reservoirs=reservoirs, management=management,
                 )
@@ -781,7 +825,7 @@ def main() -> None:
                 try:
                     swat_controls.download_button(
                         "Download model setup session (ZIP)",
-                        data=model_setup_session_zip(output_root, folder, model_dir),
+                        data=model_setup_session_zip(output_root, folder, model_dir, dem=dem),
                         file_name="model_setup_session.zip",
                         mime="application/zip",
                         type="primary",

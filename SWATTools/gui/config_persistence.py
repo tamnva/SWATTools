@@ -67,6 +67,8 @@ def save_gui_config(
         },
         "hru": {"slope_threshold_percent": inputs.slope_threshold_percent},
     })
+    if inputs.subbasin_outlets:
+        config["delineation"]["subbasin_outlets"] = inputs.subbasin_outlets
     water_bodies = output_root / "water_bodies.sqlite"
     write_water_bodies(water_bodies, inputs.reservoirs)
     config["water_bodies_database"] = str(water_bodies.resolve())

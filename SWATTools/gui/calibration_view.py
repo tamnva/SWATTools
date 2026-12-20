@@ -6,7 +6,6 @@ from pathlib import Path
 import json
 from typing import Any
 from tempfile import TemporaryDirectory
-from uuid import uuid4
 
 import pandas as pd
 import altair as alt
@@ -398,6 +397,7 @@ def _render_automatic_calibration() -> None:
     matching = bool(observed and observed["outputs"].equals(outputs))
     if not matching:
         st.info("Upload matching observed data in step 4 to score the ensemble.")
+    st.caption("Running again replaces the previous automatic calibration results.")
     if st.button(
         "Run automatic calibration", key="calibration_run_automatic", type="primary",
         disabled=background_job_running() or not matching
@@ -408,7 +408,7 @@ def _render_automatic_calibration() -> None:
                 return
             outputs = validate_outputs(outputs, st.session_state["calibration_txtinout_folder"])
             run_folder = (Path(st.session_state["calibration_working_folder"]).expanduser().resolve()
-                          / "automatic_runs" / uuid4().hex[:12])
+                          / "automatic_runs" / "latest")
             started = start_background_job(
                 "Running and scoring the SWAT ensemble", "calibration_automatic_run",
                 run_automatic_swat,
@@ -419,10 +419,13 @@ def _render_automatic_calibration() -> None:
                 _parameter_table().copy(), outputs.copy(),
                 {stem: frame.copy() for stem, frame in observed["data"].items()},
                 function_kwargs={"run_directory": run_folder, "count": count, "seed": seed,
-                                 "workers": workers, "parameter_csv": parameter_csv},
+                                 "workers": workers, "parameter_csv": parameter_csv, "overwrite": True},
             )
             if started:
-                st.session_state.setdefault("calibration_session_runs", []).append(str(run_folder))
+                runs = st.session_state.setdefault("calibration_session_runs", [])
+                if str(run_folder) not in runs:
+                    runs.append(str(run_folder))
+                st.session_state.pop("calibration_automatic_result", None)
                 st.rerun()
         except (OSError, ValueError, KeyError) as error:
             st.error(f"Could not start SWAT: {error}")
@@ -772,7 +775,7 @@ def render_calibration_content() -> None:
                     try:
                         outputs = validate_outputs(_output_table(), st.session_state["calibration_txtinout_folder"])
                         run_folder = (Path(st.session_state["calibration_working_folder"])
-                                      .expanduser().resolve() / "manual_runs" / uuid4().hex[:12])
+                                      .expanduser().resolve() / "manual_runs" / "latest")
                         started = start_background_job(
                             "Running SWAT with selected parameters", "calibration_manual_run",
                             run_manual_swat,
@@ -784,10 +787,12 @@ def render_calibration_content() -> None:
                             dict(st.session_state.get("calibration_manual_values", {})),
                             outputs,
                             function_kwargs={"run_directory": str(run_folder),
-                                             "constituent_processes": nutrients},
+                                             "constituent_processes": nutrients, "overwrite": True},
                         )
                         if started:
-                            st.session_state.setdefault("calibration_session_runs", []).append(str(run_folder))
+                            runs = st.session_state.setdefault("calibration_session_runs", [])
+                            if str(run_folder) not in runs:
+                                runs.append(str(run_folder))
                             st.session_state["calibration_manual_model_dir"] = str(
                                 run_folder / "results" / "TxtInOut_1")
                             st.session_state.pop("calibration_manual_result", None)
@@ -796,7 +801,7 @@ def render_calibration_content() -> None:
                             st.rerun()
                     except (OSError, ValueError, KeyError) as error:
                         st.error(f"Could not start SWAT: {error}")
-                st.caption("Runs one set using the values above. Source inputs stay unchanged.")
+                st.caption("Runs one set and replaces the previous manual results. Source inputs stay unchanged.")
             with plot_column:
                 st.markdown("#### Plot results")
                 result = st.session_state.get("calibration_manual_result")

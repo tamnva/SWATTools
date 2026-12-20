@@ -8,6 +8,7 @@ from pathlib import Path
 
 import fiona
 import folium
+from branca.element import MacroElement, Template
 from folium.utilities import JsCode
 import numpy as np
 import rasterio
@@ -191,11 +192,26 @@ def add_outlet_picker(map_view: folium.Map) -> None:
     """))
 
 
+class BasinMapActions(MacroElement):
+    """Attach edit controls after all GeoJSON layers and initial bounds are ready."""
+
+    _template = Template(Path(__file__).with_name("basin_map.js").read_text(encoding="utf-8"))
+
+    def __init__(self, mode: str, revision: str, view_id: str, receiving: list, can_split: bool,
+                 bounds: list[list[float]] | None):
+        super().__init__()
+        self.options = dict(mode=mode, revision=revision, view=view_id,
+                            receiving=receiving, canSplit=can_split, bounds=bounds)
+
+
 def make_map(bounds: list[list[float]] | None, result_folder: Path | None,
              selected: tuple[float, float] | None,
              elevation_layer: tuple[np.ndarray, list[list[float]], tuple[float, float]] | None = None,
              hru_folder: Path | None = None,
-             river_lines: list | None = None) -> folium.Map:
+             river_lines: list | None = None,
+             selected_basins: tuple[int, ...] = (), split_network: Path | None = None,
+             merging: bool = False, fit_extent: bool = True, *,
+             show_all_rivers: bool = True) -> folium.Map:
     center_lat = (bounds[0][0] + bounds[1][0]) / 2 if bounds else 0.0
     center_lon = (bounds[0][1] + bounds[1][1]) / 2 if bounds else 0.0
     map_view = folium.Map(location=[center_lat, center_lon], zoom_start=11 if bounds else 2,
@@ -221,14 +237,21 @@ def make_map(bounds: list[list[float]] | None, result_folder: Path | None,
     if result_folder and (result_folder / "subs1.shp").exists() and (result_folder / "riv1.shp").exists():
         polygons = shapefile_geojson(result_folder / "subs1.shp")
         folium.GeoJson(
-            polygons, name="Subbasins", style_function=lambda _: {
-                "color": "#facc15", "weight": 1.5, "fillColor": "#38bdf8", "fillOpacity": 0.18},
-            highlight_function=lambda _: {"color": "#ffffff", "weight": 3, "fillOpacity": 0.35},
+            polygons, name="Subbasins", style_function=lambda feature: (
+                {"color": "#ffffff", "weight": 3, "fillColor": "#f97316", "fillOpacity": 0.55}
+                if feature["properties"]["Subbasin"] in selected_basins else
+                {"color": "#facc15", "weight": 1.5, "fillColor": "#38bdf8", "fillOpacity": 0.18}),
+            highlight_function=None if merging else lambda _: {"color": "#ffffff", "weight": 3, "fillOpacity": 0.35},
             tooltip=folium.GeoJsonTooltip(fields=["Subbasin", "Area"],
                                           aliases=["Subbasin", "Area (ha)"], localize=True),
         ).add_to(map_view)
+        if split_network:
+            folium.GeoJson(shapefile_geojson(split_network), name="Original channels",
+                           style_function=lambda _: {"color": "#0ea5e9", "weight": 3},
+                           interactive=False).add_to(map_view)
         folium.GeoJson(
             shapefile_geojson(result_folder / "riv1.shp"), name="Selected rivers",
+            interactive=not merging,
             style_function=lambda _: {"color": "#0ea5e9", "weight": 3},
             tooltip=folium.GeoJsonTooltip(fields=["Subbasin", "SubbasinR", "Len2"],
                                           aliases=["Reach subbasin", "Downstream subbasin", "Length (m)"], localize=True),
@@ -255,7 +278,7 @@ def make_map(bounds: list[list[float]] | None, result_folder: Path | None,
             show=True,
         ).add_to(map_view)
     if river_lines:
-        river_network = folium.FeatureGroup(name="All rivers", overlay=True, show=True).add_to(map_view)
+        river_network = folium.FeatureGroup(name="All rivers", overlay=True, show=show_all_rivers).add_to(map_view)
         # Leaflet accepts separate segments in one polyline without joining their endpoints.
         folium.PolyLine(river_lines, color="#00cfff", weight=3, interactive=False).add_to(river_network)
     if selected:
@@ -263,7 +286,7 @@ def make_map(bounds: list[list[float]] | None, result_folder: Path | None,
                       icon=folium.Icon(color="red", icon="star")).add_to(map_view)
     folium.LayerControl(collapsed=False).add_to(map_view)
     compact_map_controls(map_view)
-    if bounds:
+    if bounds and fit_extent:
         map_view.fit_bounds(bounds)
     return map_view
 

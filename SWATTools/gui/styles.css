@@ -309,3 +309,14 @@ body:not(:has(.stVegaLiteChart)) #vg-tooltip-element {display:none !important}
 }
 .swat-outlet-picker button:hover {background:#104c43}
 .swat-outlet-picker button:focus-visible {outline:2px solid #176558;outline-offset:3px}
+.swat-basin-actions {
+  display:grid;gap:6px;padding:9px;border-radius:10px;background:white;
+  color:#143d3d;font:14px/1.35 system-ui,sans-serif;max-width:min(275px,75vw);
+}
+.swat-basin-actions.leaflet-control {box-shadow:0 2px 10px #0003}
+.swat-basin-actions button {
+  border:0;border-radius:6px;padding:9px 12px;cursor:pointer;background:#edf5f3;color:#143d3d;font-weight:600;
+}
+.swat-basin-actions button:first-of-type {background:#176558;color:white}
+.swat-basin-actions button:disabled {background:#e5e7eb;color:#58616b;cursor:not-allowed}
+.swat-basin-actions button:enabled:hover {outline:2px solid #176558}

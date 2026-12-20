@@ -110,7 +110,8 @@ def session_zip(roots: Mapping[str, Path], files: Mapping[str, Path] | None = No
     return archive.getvalue()
 
 
-def model_setup_session_zip(output_root: Path, gis_folder: Path, model_dir: Path) -> bytes:
+def model_setup_session_zip(output_root: Path, gis_folder: Path, model_dir: Path, *,
+                            dem: Path | None = None) -> bytes:
     """Package current model generation and GIS, excluding earlier generations."""
     output_root = output_root.resolve()
     generation = model_dir.resolve().parent
@@ -123,6 +124,9 @@ def model_setup_session_zip(output_root: Path, gis_folder: Path, model_dir: Path
     }
     if not files["config.json"].is_file():
         files["config.json"] = generation / "GUI" / "config.json"
+    # An edited GIS directory does not contain the original clipped DEM.
+    if dem and dem.resolve().parent == output_root / "GIS" and dem.name.startswith("dem_aoi_"):
+        files[f"GIS/{dem.name}"] = dem
     return session_zip(
         {"GIS": gis_folder, "TxtInOut": model_dir, "weather": generation / "weather"},
         files=files,
@@ -161,6 +165,9 @@ def clear_generated_outputs() -> None:
         result_dem=None,
         delineation_request=None,
         delineation_summary=None,
+        edited_basins=False,
+        basin_history=[],
+        basin_split_click=None,
         hru_folder=None,
         hru_request=None,
         overlay_summary=None,
@@ -266,6 +273,20 @@ def apply_background_job_result(job: dict[str, Any], result: Any) -> None:
                 "All rivers ready. Right-click near a channel to select an outlet."
             )
     elif kind == "delineate":
+        if metadata.get("edited"):
+            state = st.session_state
+            previous = {key: state.get(key) for key in (
+                "result_folder", "delineation_summary", "edited_basins", "hru_folder",
+                "hru_request", "overlay_summary", "model_folder", "model_request", "run_result",
+            )}
+            state.setdefault("basin_history", []).append(previous)
+        else:
+            st.session_state["basin_history"] = []
+            st.session_state["basin_view_id"] = uuid4().hex
+        st.session_state["edited_basins"] = metadata.get("edited", False)
+        st.session_state["basin_revision"] = uuid4().hex
+        st.session_state["basin_split_click"] = None
+        st.session_state.update(hru_request=None, overlay_summary=None, model_request=None)
         st.session_state["result_folder"] = metadata["destination"]
         st.session_state["hru_folder"] = None
         st.session_state["result_dem"] = metadata["dem_text"]
@@ -275,7 +296,8 @@ def apply_background_job_result(job: dict[str, Any], result: Any) -> None:
         st.session_state["model_folder"] = None
         st.session_state["run_result"] = None
         st.session_state["step_notice"] = (
-            "Basin delineation completed. Continue with 4. Create HRUs."
+            "Subbasins updated. Recreate HRUs and review management assignments."
+            if metadata.get("edited") else "Basin delineation completed. Edit subbasins or continue with 4. Create HRUs."
         )
     elif kind == "hru_overlay":
         st.session_state["hru_folder"] = metadata["folder"]

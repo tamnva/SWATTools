@@ -9,6 +9,7 @@ from SWATTools.config import read_config_section
 from SWATTools.compile_model.executable import packaged_executable
 from SWATTools.model_setup.management import Assignment, load_assignment
 from SWATTools.model_setup.reservoir import Reservoir
+from SWATTools.model_setup.delineate import Outlet
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,7 @@ class ModelInputs:
     slope_threshold_percent: float
     reservoirs: tuple[Reservoir, ...] = ()
     management: tuple[Assignment, ...] = ()
+    subbasin_outlets: tuple[Outlet, ...] = ()
 
 
 PATH_FIELDS = (
@@ -103,8 +105,26 @@ def load_namelist(
                 "hru": {"slope_threshold_percent"}}
     for section, fields in sections.items():
         value = data[section]
+        if section == "delineation" and isinstance(value, dict) and "subbasin_outlets" in value:
+            fields = fields | {"subbasin_outlets"}
         if not isinstance(value, dict) or set(value) != fields:
             raise ValueError(f"{section} must have exactly {sorted(fields)}")
+    points = data["delineation"].get("subbasin_outlets", [])
+
+    def valid_point(p):
+        return (isinstance(p, list) and len(p) == 2 and all(type(v) in (int, float) for v in p)
+                and -180 <= p[0] <= 180 and -90 <= p[1] <= 90)
+
+    if not isinstance(points, list):
+        raise ValueError("subbasin_outlets must be a list.")
+    outlets = []
+    for entry in points:
+        if valid_point(entry):
+            outlets.append(tuple(entry))
+        elif isinstance(entry, list) and len(entry) >= 2 and all(map(valid_point, entry)):
+            outlets.append(tuple(map(tuple, entry)))
+        else:
+            raise ValueError("Expected a WGS84 [longitude, latitude] pair or a group of confluence outlets.")
     try:
         lon = float(data["outlet"]["longitude"])
         lat = float(data["outlet"]["latitude"])
@@ -134,6 +154,7 @@ def load_namelist(
     except TypeError as error:
         raise ValueError(f"Invalid management plan: {error}") from error
     return ModelInputs(path, **paths, outlet_lon=lon, outlet_lat=lat,
+                       subbasin_outlets=tuple(outlets),
                        subbasin_area_km2=area, snap_radius_m=snap,
                        slope_threshold_percent=slope, reservoirs=reservoir_settings, management=plans)
 

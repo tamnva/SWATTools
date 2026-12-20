@@ -116,7 +116,8 @@ def setup_model_from_config(
     )
     inputs = replace(inputs, dem=aoi_dem)
     delineation = delineate(inputs.dem, inputs.outlet_lon, inputs.outlet_lat,
-                            gis, inputs.subbasin_area_km2, inputs.snap_radius_m)
+                            gis, inputs.subbasin_area_km2, inputs.snap_radius_m,
+                            subbasin_outlets=inputs.subbasin_outlets)
     if use_hyras or use_packaged_config:
         weather = output / "weather"
         # The config's climate_data_dir is the source/cache for HYRAS NetCDFs;

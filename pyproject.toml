@@ -36,6 +36,7 @@ include = ["SWATTools*"]
 [tool.setuptools.package-data]
 SWATTools = [
   "gui/*.css",
+  "gui/*.js",
   "data/default_data/*.csv",
   "data/default_data/*.exe",
   "data/default_data/swat_linux",

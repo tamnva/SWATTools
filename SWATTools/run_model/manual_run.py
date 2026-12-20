@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
+from contextlib import contextmanager
+from collections.abc import Iterator
 from pathlib import Path
 from uuid import uuid4
 
@@ -17,6 +20,36 @@ from .objectives import OBJECTIVE_FUNCTIONS, calculate_performance_table
 from SWATTools.config import read_config, rebase_setup_paths
 
 
+@contextmanager
+def _calibration_workspace(work: Path, model_dir: str | Path, *, overwrite: bool) -> Iterator[None]:
+    source = Path(model_dir).expanduser().resolve()
+    if work == source or work.is_relative_to(source) or source.is_relative_to(work):
+        raise ValueError("Calibration run folder must not overlap the source TxtInOut model")
+    if not (source / "file.cio").is_file():
+        raise FileNotFoundError(f"Source TxtInOut has no file.cio: {source}")
+    work.mkdir(parents=True, exist_ok=overwrite)
+    lock = work / ".running"
+    try:
+        lock.touch(exist_ok=False)
+    except FileExistsError as error:
+        raise FileExistsError(f"A calibration run is already using {work}") from error
+    try:
+        if overwrite:
+            # Start workers from fresh model copies rather than mixing two runs.
+            folders = [work / name for name in ("results", "observed")]
+            for folder in folders:
+                if folder.resolve() != folder:
+                    raise ValueError(f"Cannot replace a linked run folder: {folder}")
+            for folder in folders:
+                if folder.exists():
+                    shutil.rmtree(folder)
+            for name in ("performance.csv", "parameter_sets.csv"):
+                (work / name).unlink(missing_ok=True)
+        yield
+    finally:
+        lock.unlink()
+
+
 def run_manual_swat(
     model_dir: str | Path,
     executable: str | Path,
@@ -28,6 +61,7 @@ def run_manual_swat(
     *,
     run_directory: str | Path | None = None,
     constituent_processes: bool | None = None,
+    overwrite: bool = False,
 ) -> dict:
     """Run exactly the supplied slider values, without sampling or source edits."""
     names = selection["Parameter"].astype(str).str.strip().tolist()
@@ -46,23 +80,24 @@ def run_manual_swat(
     parameter_csv = pd.DataFrame([sampled], columns=pd.Index(names)).assign(
         simulation_id=1
     ).to_csv(index=False).encode("utf-8")
-    manifest = _run_calibration_ensemble(
-        model_dir, executable, metadata, working_folder, selection, outputs, work,
-        parameter_csv=parameter_csv, constituent_processes=constituent_processes,
-    )
-    if len(manifest["output_files"]) != len(variables):
-        raise RuntimeError("Extracted series do not match the selected outputs")
-    series = []
-    for item, path in zip(variables.itertuples(index=False, name=None),
-                          manifest["output_files"], strict=True):
-        number, filename, column, unit, observed_name = item
-        label = f"{number}. {variable_name(filename, column)} | {filename}"
-        if pd.notna(unit):
-            label += f" | {LOCATIONS.get(filename, 'location')} {unit:g}"
-        series.append({"label": label, "observed_key": Path(observed_name).stem,
-                       "data": pd.read_csv(path, parse_dates=["date"])})
-    return {"manifest": manifest, "series": series, "outputs": outputs.copy(),
-            "parameter_values": dict(zip(names, sampled, strict=True))}
+    with _calibration_workspace(work, model_dir, overwrite=overwrite):
+        manifest = _run_calibration_ensemble(
+            model_dir, executable, metadata, working_folder, selection, outputs, work,
+            parameter_csv=parameter_csv, constituent_processes=constituent_processes,
+        )
+        if len(manifest["output_files"]) != len(variables):
+            raise RuntimeError("Extracted series do not match the selected outputs")
+        series = []
+        for item, path in zip(variables.itertuples(index=False, name=None),
+                              manifest["output_files"], strict=True):
+            number, filename, column, unit, observed_name = item
+            label = f"{number}. {variable_name(filename, column)} | {filename}"
+            if pd.notna(unit):
+                label += f" | {LOCATIONS.get(filename, 'location')} {unit:g}"
+            series.append({"label": label, "observed_key": Path(observed_name).stem,
+                           "data": pd.read_csv(path, parse_dates=["date"])})
+        return {"manifest": manifest, "series": series, "outputs": outputs.copy(),
+                "parameter_values": dict(zip(names, sampled, strict=True))}
 
 
 def _run_calibration_ensemble(
@@ -75,9 +110,6 @@ def _run_calibration_ensemble(
     from .config import run_swat_from_config
 
     source = Path(model_dir).expanduser().resolve()
-    if work == source or work.is_relative_to(source):
-        raise ValueError("Working folder must be outside the source TxtInOut model")
-    work.mkdir(parents=True)
     (work / "parameter_selection.json").write_text(selection_json(selection), encoding="utf-8")
     (work / "output_extraction.json").write_text(selection_json(normalize_outputs(outputs)), encoding="utf-8")
     if parameter_csv is None:
@@ -116,31 +148,33 @@ def run_automatic_swat(
     working_folder: str | Path, selection: pd.DataFrame, outputs: pd.DataFrame,
     observations: dict[str, pd.DataFrame],
     *, run_directory: Path, count: int, seed: int | None, workers: int,
-    parameter_csv: bytes | None,
+    parameter_csv: bytes | None, overwrite: bool = False,
 ) -> dict:
     """Run and score an ensemble using a snapshot of the calibration inputs."""
     variables = observed_file_names(outputs)
     expected = [Path(name).stem for name in variables["Observed file name"]]
     if not observations or any(expected.count(stem) != 1 for stem in observations):
         raise ValueError("Load matching observed data in step 4 before running calibration.")
-    manifest = _run_calibration_ensemble(
-        model_dir, executable, metadata, working_folder, selection, outputs, run_directory,
-        parameter_csv=parameter_csv, count=count, seed=seed, workers=workers,
-    )
-    # Keep the scored observations with this run so later uploads cannot change its plot.
-    observed_dir = run_directory / "observed"
-    observed_dir.mkdir()
-    paths = []
-    for stem, frame in observations.items():
-        path = observed_dir / f"{stem}.csv"
-        frame.to_csv(path, index=False)
-        paths.append(path)
-    performance = calculate_performance_table(paths, manifest)
-    if performance is None:
-        raise ValueError(f"SWAT completed but scoring failed. Check the outputs in {run_directory}.")
-    performance.to_csv(run_directory / "performance.csv", index=False)
-    return {"manifest": manifest, "performance": performance, "observed_paths": paths,
-            "variables": variables}
+    run_directory = run_directory.expanduser().resolve()
+    with _calibration_workspace(run_directory, model_dir, overwrite=overwrite):
+        manifest = _run_calibration_ensemble(
+            model_dir, executable, metadata, working_folder, selection, outputs, run_directory,
+            parameter_csv=parameter_csv, count=count, seed=seed, workers=workers,
+        )
+        # Keep the scored observations with this run so later uploads cannot change its plot.
+        observed_dir = run_directory / "observed"
+        observed_dir.mkdir()
+        paths = []
+        for stem, frame in observations.items():
+            path = observed_dir / f"{stem}.csv"
+            frame.to_csv(path, index=False)
+            paths.append(path)
+        performance = calculate_performance_table(paths, manifest)
+        if performance is None:
+            raise ValueError(f"SWAT completed but scoring failed. Check the outputs in {run_directory}.")
+        performance.to_csv(run_directory / "performance.csv", index=False)
+        return {"manifest": manifest, "performance": performance, "observed_paths": paths,
+                "variables": variables}
 
 
 def manual_plot_data(result: dict, variable: int, observed: dict | None = None) -> pd.DataFrame:

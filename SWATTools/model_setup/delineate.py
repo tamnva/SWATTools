@@ -157,14 +157,115 @@ def accumulate_and_upstream(downstream, valid):
     return accumulation, head, sibling
 
 
+Point = tuple[float, float]
+Outlet = Point | tuple[Point, ...]
+
+
+def _cuts(outlet):
+    """Sibling tributaries retain their separate last cells before the junction."""
+    return outlet if isinstance(outlet[0], (list, tuple)) else (outlet,)
+
+
+def merged_outlets(outlets, downstream: dict[int, int], selected: list[int], *,
+                   receiving_cells=None) -> list:
+    """Remove internal cuts and group tributaries meeting at the same D8 cell."""
+    group = set(selected)
+    if len(group) < 2 or not group.issubset(downstream):
+        raise ValueError("Select at least two existing subbasins.")
+    exits = sorted(i for i in group if downstream[i] not in group)
+    if not exits or (len(exits) > 1 and (
+        not receiving_cells or not downstream[exits[0]]
+        or len({downstream[i] for i in exits}) != 1
+        or len({receiving_cells[i - 1] for i in exits}) != 1
+    )):
+        raise ValueError("Select connected subbasins or tributaries meeting at the same confluence.")
+    cuts = tuple(p for i in exits for p in _cuts(outlets[i - 1]))
+    merged = cuts[0] if len(cuts) == 1 else cuts
+    return [merged if i == exits[0] else point for i, point in enumerate(outlets, 1)
+            if i not in group or i == exits[0]]
+
+
+def split_point(folder: Path, lon: float, lat: float, outlets, *,
+                network: Path | None = None) -> tuple[int, tuple[float, float]]:
+    """Snap a map click to a displayed reach cell, never across an existing cut."""
+    import fiona
+    import rasterio
+    from pyproj import Transformer
+
+    with rasterio.open(folder / "subbasins.tif") as grid:
+        project = Transformer.from_crs("EPSG:4326", grid.crs, always_xy=True)
+        x, y = project.transform(lon, lat)
+        tolerance = math.hypot(*grid.res)
+        # After merging, use the original tributaries for snapping, but the
+        # current label raster for IDs. A cut can be on any of those branches.
+        bbox = (x - tolerance, y - tolerance, x + tolerance, y + tolerance)
+        with fiona.open(network or folder / "riv1.shp") as rivers:
+            points = (point for river in rivers.filter(bbox=bbox)
+                      for point in river["geometry"]["coordinates"])
+            point = min(points, key=lambda p: math.dist(p, (x, y)), default=None)
+        if point is None or math.dist(point, (x, y)) > tolerance:
+            raise ValueError("Click closer to a river inside the delineated watershed.")
+        number = int(next(grid.sample([point]))[0])
+        if not 1 <= number <= len(outlets):
+            raise ValueError("Choose a river inside the delineated watershed.")
+        if any(grid.index(*point) == grid.index(*project.transform(*cut))
+               for cut in _cuts(outlets[number - 1])):
+            raise ValueError("This point is already a subbasin outlet. Choose a point farther upstream.")
+    return number, project.transform(*point, direction="INVERSE")
+
+
+def _edited_links(ends, streams, head, sibling, downstream, width, dx, dy):
+    """Find the longest channel to each exit, including the final junction segment."""
+    import numpy as np
+
+    link = np.zeros(streams.size, dtype=np.int32)
+    def length(a, b):
+        ar, ac = divmod(int(a), width)
+        br, bc = divmod(int(b), width)
+        return math.hypot((ar - br) * dy, (ac - bc) * dx)
+
+    pending = deque()
+    longest = [(-1.0, 0)] * len(ends)
+    for number, cuts in enumerate(ends, 1):
+        if len({downstream[c] for c in cuts}) != 1:
+            raise ValueError("Grouped outlets must share a confluence cell.")
+        for end in cuts:
+            link[end] = number
+            pending.append((end, length(end, downstream[end]) if number != 1 else 0.0))
+    # Reverse D8 traversal stops at other outlets, including those on side branches.
+    while pending:
+        cell, distance = pending.popleft()
+        index = link[cell] - 1
+        best, start = longest[index]
+        if distance > best or (distance == best and cell < start):
+            longest[index] = (distance, int(cell))
+        neighbor = head[cell]
+        while neighbor >= 0:
+            if streams[neighbor] and not link[neighbor]:
+                link[neighbor] = link[cell]
+                pending.append((neighbor, distance + length(cell, neighbor)))
+            neighbor = sibling[neighbor]
+    reaches = []
+    for number, (_, start) in enumerate(longest, 1):
+        path = [start]
+        while (target := downstream[path[-1]]) >= 0 and link[target] == number:
+            path.append(int(target))
+        reaches.append(path)
+    return link, reaches
+
+
 def delineate(dem: Path, outlet_lon: float, outlet_lat: float, output: Path,
-              subbasin_area_km2: float = 5.0, snap_radius_m: float = 2000.0):
+              subbasin_area_km2: float = 5.0, snap_radius_m: float = 2000.0, *,
+              subbasin_outlets: tuple[Outlet, ...] = ()):
     """Run the complete DEM-to-subbasin/reach workflow described above.
 
     ``dem`` is a projected, metre-unit elevation raster; the outlet is WGS84
     longitude/latitude. ``output`` is created if needed. The stream-area
     threshold controls network density, not an exact subbasin area. Writes
     ``subs1.shp``, ``riv1.shp`` and sidecars, and ``subbasins.tif``.
+    Optional WGS84 (longitude, latitude) cell centers replace the automatic
+    junctions, in subbasin ID order with the watershed outlet first. A group
+    of points denotes incoming tributaries sharing a single confluence.
     Returns ``subbasins`` and ``reaches`` counts,
     ``outlet_row_col`` (the snapped raster cell), and ``threshold_cells``.
     """
@@ -274,6 +375,25 @@ def delineate(dem: Path, outlet_lon: float, outlet_lat: float, output: Path,
         renumber[old_number] = new_number
     link = renumber[link]
     reaches = [reaches[old_number - 1] for old_number in ordered]
+    if subbasin_outlets:
+        project = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+
+        def locate(lon, lat):
+            col, row = ~transform * project.transform(lon, lat)
+            if not (0 <= row < height and 0 <= col < width):
+                raise ValueError("A saved subbasin outlet lies outside the DEM.")
+            cell = int(row) * width + int(col)
+            if not streams[cell]:
+                raise ValueError("A saved subbasin outlet is not on the current river network.")
+            return cell
+
+        ends = [tuple(locate(*p) for p in _cuts(entry)) for entry in subbasin_outlets]
+        cells = [c for cuts in ends for c in cuts]
+        if ends[0] != (outlet,) or len(set(cells)) != len(cells):
+            raise ValueError("Subbasin outlets must be distinct and start with the watershed outlet.")
+        link, reaches = _edited_links(ends, streams, head, sibling, downstream, width, dx, dy)
+    else:
+        ends = [(path[-1],) for path in reaches]
     # Assign hillslope cells by walking from stream links in reverse flow order.
     sub = link.copy()
     queue = deque(int(i) for i in np.flatnonzero(streams))
@@ -307,6 +427,14 @@ def delineate(dem: Path, outlet_lon: float, outlet_lat: float, output: Path,
     # Distances to each link's downstream end approximate QSWAT's farthest
     # flow path (Len1). The actual routing is still this program's D8 network.
     distance_to_exit = np.full(downstream.size, np.nan, dtype=float)
+    # Sibling branches stop on different cells. Measure all their hillslope
+    # paths to the common junction, without taking its land from the next basin.
+    for cuts in ends:
+        if len(cuts) > 1:
+            nr, nc = divmod(int(downstream[cuts[0]]), width)
+            for cut in cuts:
+                r, c = divmod(cut, width)
+                distance_to_exit[cut] = math.hypot((nr - r) * dy, (nc - c) * dx)
     local_slope = np.zeros(downstream.size, dtype=float)
     for cell in np.flatnonzero(basin):
         target = downstream[cell]
@@ -346,6 +474,8 @@ def delineate(dem: Path, outlet_lon: float, outlet_lat: float, output: Path,
             area_m2 = len(cells) * dx * dy
             area_km2 = area_m2 / 1e6
             end = reaches[number - 1][-1]
+            if len(ends[number - 1]) > 1:
+                end = int(downstream[end])
             end_r, end_c = divmod(end, width)
             outlet_elevation = float(elevation[end_r, end_c])
             farthest = int(cells[np.argmax(distance_to_exit[cells])])
@@ -384,7 +514,7 @@ def delineate(dem: Path, outlet_lon: float, outlet_lat: float, output: Path,
                 target_r, target_c = divmod(int(target), width)
                 last_elevation = float(elevation[target_r, target_c])
             first_elevation = float(elevation[start_r, start_c])
-            drain_area_km2 = accumulation[end] * dx * dy / 1e6
+            drain_area_km2 = sum(int(accumulation[c]) for c in ends[number - 1]) * dx * dy / 1e6
             sink.write({"geometry": mapping(line), "properties": {
                 "Subbasin": number, "SubbasinR": downstream_links[number],
                 "AreaC": drain_area_km2 * 100, "Len2": line.length,
@@ -404,6 +534,9 @@ def delineate(dem: Path, outlet_lon: float, outlet_lat: float, output: Path,
     touches_edge = any(np.any(basin_grid & ~padded[1+dr:1+dr+height, 1+dc:1+dc+width])
                        for dr, dc in NEIGHBORS)
     return {"subbasins": len(polygons), "reaches": len(reaches), "touches_dem_edge": touches_edge,
+            "receiving_cells": [int(downstream[path[-1]]) for path in reaches],
+            "subbasin_outlets": list(subbasin_outlets) if subbasin_outlets else
+                                [to_geographic.transform(*center(path[-1])) for path in reaches],
             "outlet_row_col": divmod(outlet, width), "threshold_cells": threshold}
 
 

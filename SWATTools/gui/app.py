@@ -34,7 +34,6 @@ from SWATTools.model_setup.delineate import delineate
 from SWATTools.model_setup.hru_overlay import create_hru_overlay
 from SWATTools.model_setup.main import PACKAGE_CONFIG
 from SWATTools.model_setup.namelist import PATH_FIELDS, load_config
-from SWATTools.config import read_config_section
 from SWATTools.model_setup.reference_editor import reference_editor
 
 from SWATTools.gui.app_support import (
@@ -88,11 +87,11 @@ def main() -> None:
         arrow_two.markdown("&#8594;", unsafe_allow_html=True)
         arrow_three.markdown("&#8594;", unsafe_allow_html=True)
         model_help = "\n".join((
-            "1. Select study area",
-            "2. Create All rivers",
+            "1. Select your study area",
+            "2. Create river network",
             "3. Select outlet and delineate basin",
             "4. Create HRUs",
-            "5. Management (optional): reservoirs, HRU operations and water use",
+            "5. Management (optional)",
             "6. Write SWAT input",
         ))
         calibration_help = "\n".join(CALIBRATION_STEPS)
@@ -118,6 +117,29 @@ def main() -> None:
             help="Learn about SWATTools and the current app workflow.",
             on_click=select_stage, args=("about",),
         )
+    # Keep run settings when the calibration panel is hidden by workflow navigation.
+    for key in ("calibration_run_mode", "calibration_auto_source", "calibration_auto_count",
+                "calibration_auto_seed", "calibration_auto_workers"):
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+    if job_error := st.session_state.pop("background_job_error", None):
+        centered_alert(job_error)
+    render_background_job()
+    if st.session_state.get("about_panel_open"):
+        # Preserve settings owned by widgets while the About view hides them.
+        for key in (
+            "dem_source", "show_reference", "hyras_start_year", "hyras_end_year",
+            "calibration_run_mode", "calibration_plot_variable",
+            "calibration_observed_preview_file", "calibration_add_parameter",
+        ):
+            if key in st.session_state:
+                st.session_state[key] = st.session_state[key]
+        with st.container(key="about_panel"):
+            render_about()
+            if st.button("Back to workflow", key="close_about", type="primary"):
+                st.session_state["about_panel_open"] = False
+                st.rerun()
+        return
     st.session_state.setdefault("dem_path", str(DEM_LANDUSE_SOIL / "dem.tif"))
     st.session_state.setdefault("dem_source", "Europe DEM")
     st.session_state.setdefault("user_dem_path", "")
@@ -135,10 +157,7 @@ def main() -> None:
     st.session_state.setdefault("hyras_start_year", current_year - 2)
     st.session_state.setdefault("hyras_end_year", current_year)
     if "output_path" not in st.session_state:
-        gui_config = read_config_section(PACKAGE_CONFIG, "model_setup")
-        gui_config.setdefault("optional", {})["output"] = None
         random_output = Path(tempfile.gettempdir()) / f"swat-delineation-{uuid4().hex[:8]}"
-        random_output.mkdir()
         st.session_state["output_path"] = str(random_output)
         st.session_state["default_output_path"] = st.session_state["output_path"]
     output_root = Path(st.session_state["output_path"]).expanduser().resolve()
@@ -154,14 +173,6 @@ def main() -> None:
     st.session_state.setdefault("drainage_preview", None)
     st.session_state.setdefault("drainage_preview_request", None)
     initialize_calibration_defaults(output_root, st.session_state.get("model_folder"))
-    # Keep run settings when the calibration panel is hidden by workflow navigation.
-    for key in ("calibration_run_mode", "calibration_auto_source", "calibration_auto_count",
-                "calibration_auto_seed", "calibration_auto_workers"):
-        if key in st.session_state:
-            st.session_state[key] = st.session_state[key]
-    if job_error := st.session_state.pop("background_job_error", None):
-        centered_alert(job_error)
-    render_background_job()
     job_running = background_job_running()
     workflow_done = (
         bool(st.session_state.get("active_dem")),
@@ -187,24 +198,14 @@ def main() -> None:
         "scenario": "Scenario simulation workflow",
         "visualization": "Visualization workflow",
     }[st.session_state["active_stage"]]
-    if st.session_state.get("about_panel_open"):
-        # Preserve settings owned by widgets while the About view hides them.
-        for key in (
-            "dem_source", "show_reference", "hyras_start_year", "hyras_end_year",
-            "calibration_run_mode", "calibration_plot_variable",
-            "calibration_observed_preview_file", "calibration_add_parameter",
-        ):
-            if key in st.session_state:
-                st.session_state[key] = st.session_state[key]
-        with right.container(key="about_panel"):
-            render_about()
-            if st.button("Back to workflow", key="close_about", type="primary"):
-                st.session_state["about_panel_open"] = False
-                st.rerun()
-        return
     with left:
         st.header(workflow_heading)
-        st.caption("Scroll this panel to work through the selected stage.")
+        st.caption({
+            "model": "Follow the numbered steps to build a SWAT input folder. Keep default data on to use the supplied maps.",
+            "calibration": "For a first run, select your model, check the outputs and choose Manual in step 5. Add observations to assess the fit.",
+            "scenario": "Choose an existing model and a change to test. Use a separate copy to keep the original for comparison.",
+            "visualization": "Choose Spatial for a map or Temporal for a time series, then select the data and variable to display.",
+        }[active_stage])
     if st.session_state["active_stage"] != "model":
         # Detach hidden widgets from Streamlit's stale-widget cleanup.
         for key in ("dem_source", "show_reference"):
@@ -264,7 +265,7 @@ def main() -> None:
     study_area_controls = study_area_section.container()
     model_inputs = st.session_state["model_inputs"]
     with left.container(key=f"workflow_stage_2_{'done' if workflow_done[1] else 'active' if active_workflow_step == 2 else 'inactive'}"):
-        river_section = st.expander("2. Create All rivers", expanded=active_workflow_step == 2)
+        river_section = st.expander("2. Create river network", expanded=active_workflow_step == 2)
     with river_section:
         area = (float(st.session_state["area_km2"]) if use_default_data else model_number_input(
             "Stream threshold / subbasin area (km²)",
@@ -272,7 +273,7 @@ def main() -> None:
             help="Smaller thresholds generally create more subbasins; not an exact target size.",
         ))
         network_requested = st.button(
-            "Create All rivers", type="primary", width="stretch",
+            "Create river network", type="primary", width="stretch",
             disabled=st.session_state.get("active_dem") is None or job_running,
             key="create_network_button",
         )
@@ -338,11 +339,11 @@ def main() -> None:
                            model_number_input("Slope-class by percentile (%)", "slope_percent",
                                               min_value=0.1, step=1.0,
                                               help="Class 1 is below this percentile; class 2 is at or above it."))
-        st.caption("Creates all land-use — soil tpye — slope combinations within each subbasin; no HRU area filtering.")
+        st.caption("Each hydrologic response unit (HRU) groups land with the same land use, soil and slope class within a subbasin. All sizes are included.")
     # Reservoirs need delineated reaches; field operations also need the HRU overlay.
     input_stage = "done" if workflow_done[4] else "active" if active_workflow_step == 5 else "inactive"
     with left.container(key=f"workflow_stage_5_{input_stage}"):
-        management_section = st.expander("5. Management", expanded=active_workflow_step == 5)
+        management_section = st.expander("5. Management (optional)", expanded=active_workflow_step == 5)
     with management_section:
         st.caption("Optional · Reservoirs, crop rotations, field operations, conservation practices and water management.")
         if st.button("Search management guide", key="setup_guide", width="stretch"):
@@ -399,8 +400,7 @@ def main() -> None:
     if not output_text.strip():
         centered_alert("Enter an output folder path.")
         return
-    output_root = Path(output_text).expanduser().resolve()
-    output_root.mkdir(parents=True, exist_ok=True)
+    output_root = Path(output_text)
     gis_root = output_root / "GIS"
     source_key = (dem_text.strip(), str(output_root))
     if st.session_state.get("area_source") != source_key:
@@ -467,7 +467,7 @@ def main() -> None:
         with study_area_controls.container():
             st.caption(
                 "Select a study area in Germany — the current version supports Germany only. "
-                "Zoom to your watershed and draw a rectangle that includes the entire upstream basin."
+                "Use the rectangle tool to include the entire upstream basin, then click Extract DEM to clip the elevation map."
             )
             if is_hosted_streamlit() and drawings:
                 selected_area = abs(Geod(ellps="WGS84").geometry_area_perimeter(
@@ -512,7 +512,7 @@ def main() -> None:
         st.session_state["drainage_preview"] = None
         st.session_state["drainage_preview_request"] = None
         start_background_job(
-            "Creating All rivers",
+            "Creating river network",
             "drainage_preview",
             compute_drainage_preview,
             active,
@@ -537,7 +537,7 @@ def main() -> None:
         if routing_pending:
             river_controls.caption("Calculating channels; outlet selection will be enabled when routing finishes.")
         else:
-            river_controls.caption("Click Create All rivers to calculate channels and enable outlet selection.")
+            river_controls.caption("Click Create river network to calculate channels and enable outlet selection.")
     if st.session_state["result_dem"] and st.session_state["result_dem"] != dem_text.strip():
         st.session_state["result_folder"] = None
         st.session_state["hru_folder"] = None
@@ -826,13 +826,17 @@ def main() -> None:
                        st.session_state["model_request"] == current_model_request)
         if model_ready:
             swat_controls.caption(f"TxtInOut folder: {model_dir}")
-            if is_hosted_streamlit():
+            if is_hosted_streamlit() and swat_controls.button(
+                "Prepare model setup ZIP", key="prepare_model_zip", disabled=job_running,
+                help="Package the current model, maps, weather and settings for download.",
+                width="stretch",
+            ):
                 try:
                     swat_controls.download_button(
                         "Download model setup session (ZIP)",
                         data=model_setup_session_zip(output_root, folder, model_dir, dem=dem),
                         file_name="model_setup_session.zip",
-                        mime="application/zip",
+                        mime="application/zip", on_click="ignore", width="stretch",
                         type="primary",
                     )
                 except (OSError, ValueError) as error:

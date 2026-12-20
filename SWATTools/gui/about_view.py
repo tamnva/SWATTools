@@ -3,11 +3,22 @@ from __future__ import annotations
 
 import streamlit as st
 
-from SWATTools.gui.app_support import STREAMLIT_AOI_LIMIT_KM2
+from SWATTools.gui.app_support import STREAMLIT_AOI_LIMIT_KM2, select_stage
 
 
 def render_about() -> None:
     """Explain the current interface separately from the research vision."""
+    st.subheader("What would you like to do?")
+    st.caption("New to SWAT? Start with Model setup. If you already have a model or results, jump straight to that task.")
+    for column, (stage, label, description) in zip(st.columns(4), (
+        ("model", "Build a model", "Draw a rectangle around your watershed in Germany, then extract the elevation map (DEM)."),
+        ("calibration", "Run a model", "Select a SWAT input folder (TxtInOut). Run with your parameters or compare against observations."),
+        ("scenario", "Prepare a scenario", "Change management in a copy of your model, then run it from Calibration."),
+        ("visualization", "Explore results", "Choose Spatial for a map or Temporal for changes over time. Select an output variable to inspect."),
+    )):
+        with column.container(border=True):
+            st.button(label, key=f"start_{stage}", width="stretch", on_click=select_stage, args=(stage,))
+            st.write(description)
     st.caption("Created by Tam Nguyen with agentic AI (OpenAI Codex). "
                "This credit refers to SWATTools, not the original SWAT model or third-party datasets.")
     st.subheader("Our vision")
@@ -82,6 +93,8 @@ def render_about() -> None:
             "a separate scenario copy. Choose **Reservoirs** for reservoir scenarios. "
             "Search the **Management guide** for input definitions and limitations. "
             "Run the prepared scenario from **Calibration**, not directly from this panel."
+            "\n\n**4. Visualization** — Use the latest successful manual run or select local results. "
+            "Choose a map layer and variable, or inspect a time series."
         )
     st.subheader("Built on shared science")
     st.write("We gratefully acknowledge the model developers, data providers and scientific community behind these resources.")

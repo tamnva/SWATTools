@@ -628,6 +628,22 @@ def _render_manual_parameter_sliders(container: Any) -> None:
         )
 
 
+def _parameter_database() -> pd.DataFrame:
+    """Reuse the read-only search table until the selected file changes."""
+    path = Path(st.session_state["calibration_parameter_file"]).expanduser().resolve()
+    stat = path.stat()
+    signature = (path, stat.st_mtime_ns, stat.st_size, stat.st_ino)
+    cached = st.session_state.get("_parameter_database_cache")
+    if cached is not None and cached[0] == signature:
+        return cached[1]
+    database = pd.read_csv(path)
+    if not {"parameter", "absolute_min", "absolute_max"}.issubset(database.columns):
+        raise ValueError("Database requires parameter, absolute_min and absolute_max columns.")
+    database = database.dropna(subset=["parameter"]).drop_duplicates("parameter")
+    st.session_state["_parameter_database_cache"] = (signature, database)
+    return database
+
+
 def _render_parameter_controls(container: Any) -> None:
     try:
         table = _parameter_table()
@@ -635,11 +651,7 @@ def _render_parameter_controls(container: Any) -> None:
         container.error(f"Could not load default parameter ranges: {error}")
         return
     try:
-        database = pd.read_csv(st.session_state["calibration_parameter_file"])
-        required = {"parameter", "absolute_min", "absolute_max"}
-        if not required.issubset(database.columns):
-            raise ValueError("Database requires parameter, absolute_min and absolute_max columns.")
-        database = database.dropna(subset=["parameter"]).drop_duplicates("parameter")
+        database = _parameter_database()
         available = database.loc[~database["parameter"].isin(table["Parameter"]), "parameter"].tolist()
         selected = container.selectbox(
             "Search SWAT parameter database", available, index=None,

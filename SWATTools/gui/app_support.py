@@ -269,7 +269,7 @@ def apply_background_job_result(job: dict[str, Any], result: Any) -> None:
         st.session_state["drainage_preview_request"] = None
         st.session_state["active_dem"] = result
         st.session_state["step_notice"] = (
-            "DEM extraction completed. Continue with 2. Create All rivers."
+            "DEM extraction completed. Continue with 2. Create river network."
         )
     elif kind == "drainage_preview":
         st.session_state["drainage_preview"] = result

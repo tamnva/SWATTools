@@ -77,6 +77,8 @@ def render_about() -> None:
 </section>
 ''', unsafe_allow_html=True)
     st.caption(
+        "Scientific study: [Jung et al. (2021), Water Resources Research]"
+        "(https://doi.org/10.1029/2020WR027264) — modeling nitrate concentrations after forest dieback.\n\n"
         "Field observations, not SWAT predictions: [runoff study (PDF)]"
         "(https://www.npsumava.cz/wp-content/uploads/2019/06/2_sg_24_beudertetal.pdf) · "
         "[nitrate study](https://doi.org/10.1111/conl.12153)."

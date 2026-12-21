@@ -6,10 +6,47 @@ import streamlit as st
 from SWATTools.gui.app_support import STREAMLIT_AOI_LIMIT_KM2, select_stage
 
 
+_DIEBACK_PROMPT = """Use SWATTools to test whether spruce dieback increased both runoff and nitrate export in the Große Ohe catchment, Bavarian Forest National Park, Germany.
+
+1. Verify the outlet
+Delineate the basin at Taferlruck gauge 17413000 (WGS84: 48.938045° N, 13.412489° E). Check the stream and boundary against official maps and the reported 19.30 km² area. Report DEM resolution, snapped coordinates, snap distance and area difference. Resolve discrepancies before calibration.
+
+2. Check the evidence
+Retrieve discharge from Bavaria’s GKD portal and check nitrate coverage at nearby chemistry station 11801. Verify that both stations represent the same drainage area. Check dates, gaps, sampling frequency and units (NO₃⁻ versus NO₃-N). Find weather records and dated forest damage and recovery maps. List unavailable data and explain which tests remain possible.
+
+3. Establish a baseline
+Define the study periods and evaluation criteria before fitting. Use pre-disturbance observations to calibrate flow and nitrate, reserving independent data for validation where possible. Report fit and uncertainty for each variable. Do not tune the model to match published changes.
+
+4. Test competing explanations
+Compare intact forest, observed dieback and subsequent regrowth in separate runs with identical weather, soils and baseline calibration. Explain how SWAT2012 represents canopy loss, reduced plant uptake and decomposing biomass. Flag unsupported processes rather than treating dead forest as cleared land.
+
+5. Interpret the results
+At the outlet, compare annual runoff and evapotranspiration (mm/year), summer discharge (m³/s), nitrate concentration on sampling dates (mg N/L) and annual nitrate export (kg N/year). Does more nitrate leave the basin because flow increases, concentration rises, or both?
+
+Show a catchment map, time series and a table of paired differences. Check water and nitrogen balances. State which hypotheses the evidence supports, contradicts or leaves unresolved. Distinguish field observations from simulations and suggest one follow-up test."""
+
+
 def render_about() -> None:
-    """Explain the current interface separately from the research vision."""
-    st.subheader("What would you like to do?")
-    st.caption("New to SWAT? Start with Model setup. If you already have a model or results, jump straight to that task.")
+    """Introduce interactive modeling and the local, supervised Codex workflow."""
+    st.caption("Tam Nguyen built SWATTools with OpenAI Codex. This credit applies to the toolkit, "
+               "not the original SWAT model or third-party datasets.")
+    st.markdown('''
+<section class="about-modes">
+  <article>
+    <span class="about-eyebrow">Interactive mode · Streamlit</span>
+    <h2>Build your watershed model</h2>
+    <p>Trace a basin in Germany, test a management change and see where river flows
+    change on the map. Start below or open an existing SWAT2012 model.</p>
+  </article>
+  <article>
+    <span class="about-eyebrow">Agentic AI mode · Local Codex</span>
+    <h2>Turn a question into an experiment</h2>
+    <p>Give Codex a research question and a local copy of SWATTools. It can prepare
+    scenarios, run SWAT and compare results. You review the assumptions and evidence.</p>
+  </article>
+</section>
+''', unsafe_allow_html=True)
+    st.subheader("Start in the web app")
     for column, (stage, label, description) in zip(st.columns(4), (
         ("model", "Build a model", "Draw a rectangle around your watershed in Germany, then extract the elevation map (DEM)."),
         ("calibration", "Run a model", "Select a SWAT input folder (TxtInOut). Run with your parameters or compare against observations."),
@@ -19,83 +56,45 @@ def render_about() -> None:
         with column.container(border=True):
             st.button(label, key=f"start_{stage}", width="stretch", on_click=select_stage, args=(stage,))
             st.write(description)
-    st.caption("Created by Tam Nguyen with agentic AI (OpenAI Codex). "
-               "This credit refers to SWATTools, not the original SWAT model or third-party datasets.")
-    st.subheader("Our vision")
-    st.write(
-        "Develop an automated framework for testing and comparing management measures "
-        "to improve watershed water balance, reduce hydrological risks, and limit flood- "
-        "and drought-related damage. The aim is to connect reproducible experiments with "
-        "transparent evidence about benefits, trade-offs and uncertainty. "
-        "This is a development goal, not a claim that the full framework is available today."
+    st.caption(
+        f"On Streamlit Community Cloud, keep the selected area below {STREAMLIT_AOI_LIMIT_KM2:,.0f} km². "
+        "Use a local installation for larger studies and automatic calibration."
     )
     st.markdown('''
-<figure class="agentic-figure" aria-label="Conceptual agentic AI research loop: ask, prepare, experiment, interpret, review and refine.">
-  <div class="agentic-heading"><span class="about-eyebrow">CONCEPT / HUMAN-SUPERVISED RESEARCH</span>
-    <h3>From a water question to a testable explanation</h3>
-    <p>AI coordinates the experiments. SWAT simulates the processes. People judge the evidence.</p></div>
-  <div class="agentic-question"><strong>Example question</strong> Could measures that increase infiltration
-    reduce flood peaks without worsening dry-season flows?</div>
-  <ol class="agentic-loop">
-    <li><span class="agentic-number">01</span><strong>Frame &amp; prepare</strong>
-      <p>Define objectives; check rainfall, soils, land use and observed discharge.
-      Calibrate and validate a baseline.</p><small>Agent role: organize data &amp; flag gaps</small></li>
-    <li><span class="agentic-number">02</span><strong>Design &amp; run</strong>
-      <p>Translate hypotheses into supported model changes. Run paired baseline and measure
-      scenarios under the same forcing.</p><small>Agent role: coordinate reproducible runs</small></li>
-    <li><span class="agentic-number">03</span><strong>Trace &amp; explain</strong>
-      <p>Compare runoff, infiltration, soil storage, evapotranspiration and groundwater contributions.
-      Test sensitivity and uncertainty.</p><small>Agent role: connect outputs to hypotheses</small></li>
-    <li><span class="agentic-number">04</span><strong>Compare &amp; review</strong>
-      <p>Assess peak flows, low flows and water-balance trade-offs. Experts review plausibility,
-      feasibility and evidence before decisions.</p><small>Agent role: summarize evidence &amp; limits</small></li>
+<section class="about-study">
+  <span class="about-eyebrow">Agentic AI example · Große Ohe, Bavarian Forest National Park</span>
+  <h2>Does a river carry more nitrate after spruce dieback?</h2>
+  <p>In the 19.3 km² catchment above Taferlruck, bark beetles killed large stands of spruce.
+  Two changes could explain a rise in nitrate export: more water reaching the river, or more nitrate in each litre.</p>
+  <ol>
+    <li><strong>Water quantity</strong>Researchers observed less water returning to
+    the atmosphere and more leaving the catchment as runoff after widespread forest damage.</li>
+    <li><strong>Water quality</strong>Peak stream nitrate concentrations rose from
+    about 5 to 9 mg NO₃⁻/L. A higher peak alone cannot tell us how much nitrate left the basin over a year.</li>
+    <li><strong>Test the hypothesis</strong>Ask Codex to compare intact forest, dieback
+    and regrowth under the same weather. Which change matters more for annual nitrate export?</li>
   </ol>
-  <div class="agentic-feedback"><span aria-hidden="true">↶</span>
-    <strong>Learn → challenge → refine → repeat</strong>
-    <span>Unexpected results or weak evidence lead to revised hypotheses and new tests.</span></div>
-  <div class="agentic-outcomes"><div><strong>Process understanding</strong>
-    <span>Which modeled pathways explain the change, and how uncertain is that explanation?</span></div>
-    <div><strong>Management insight</strong><span>Which measures merit further investigation,
-    and where are the benefits, trade-offs and limits?</span></div></div>
-  <figcaption>Conceptual development vision, not a feature running in this web interface.
-    Model comparisons provide conditional evidence, not proof of real-world causation or guaranteed risk reduction.
-    Human review remains essential throughout.</figcaption>
-</figure>
+</section>
 ''', unsafe_allow_html=True)
-    st.markdown(f'''
-<div class="about-cards">
-  <article><span class="about-eyebrow">01 / WEB INTERFACE</span><h3>You direct the workflow</h3>
-    <p>Set up watersheds, edit crop rotations and water management, and run SWAT.
-    No autonomous agents are launched here; this interface does not support an agentic framework.</p></article>
-  <article><span class="about-eyebrow">02 / LOCAL DEVELOPMENT</span><h3>Explore agentic workflows locally</h3>
-    <p>Download or clone SWATTools and run it locally to work with Codex and the repository's
-    agent guidance. Agent tooling must be configured separately; running the interface locally
-    does not automatically enable an autonomous research workflow.</p></article>
-  <article><span class="about-eyebrow">03 / HOSTED COMPUTE</span><h3>Start with a small basin</h3>
-    <p>The Streamlit-hosted app supports small-basin setup because computing resources are limited.
-    Keep the selected study area below {STREAMLIT_AOI_LIMIT_KM2:,.0f} km².
-    Larger studies require a local installation with suitable resources.</p></article>
-</div>
-''', unsafe_allow_html=True)
-    st.link_button("Get SWATTools · source & local setup", "https://github.com/tamnva/SWATTools")
-    with st.expander("What is available today & how to use this app", expanded=True):
+    st.caption(
+        "Field observations, not SWAT predictions: [runoff study (PDF)]"
+        "(https://www.npsumava.cz/wp-content/uploads/2019/06/2_sg_24_beudertetal.pdf) · "
+        "[nitrate study](https://doi.org/10.1111/conl.12153)."
+    )
+    with st.expander("Example prompt", expanded=False):
+        st.caption("Copy this prompt into Codex with the local SWATTools repository open.")
+        st.code(_DIEBACK_PROMPT, language=None, wrap_lines=True)
         st.markdown(
-            "**1. Model setup** — Delineate the basin, create HRUs and write SWAT inputs. "
-            "The bundled setup data cover Germany.\n\n"
-            "- After delineation, open **5. Management → Water management → Reservoirs** "
-            "to add uncontrolled reservoirs at reach outlets.\n"
-            "- After creating HRUs, choose **HRU management** in the same dialog to edit HRU settings, "
-            "build multi-year crop rotations and schedule field operations or dated conservation practices. "
-            "Choose **Water use and routing** for withdrawals, transfers and point sources.\n\n"
-            "**2. Calibration** — Run SWAT with manual parameter values or, on a local installation, "
-            "run and score an ensemble in automatic mode.\n\n"
-            "**3. Scenario simulation** — Edit management in an existing model with a backup or create "
-            "a separate scenario copy. Choose **Reservoirs** for reservoir scenarios. "
-            "Search the **Management guide** for input definitions and limitations. "
-            "Run the prepared scenario from **Calibration**, not directly from this panel."
-            "\n\n**4. Visualization** — Use the latest successful manual run or select local results. "
-            "Choose a map layer and variable, or inspect a time series."
+            "[Gauge location](https://www.hnd.bayern.de/pegel/donau_bis_passau/taferlruck-17413000/stammdaten) · "
+            "[Discharge](https://www.gkd.bayern.de/de/fluesse/abfluss/passau/taferlruck-17413000/download) · "
+            "[Water chemistry](https://www.gkd.bayern.de/de/fluesse/chemie/bayern/taferlruck-messstation-11801)"
         )
+    st.markdown(
+        "**Try it locally.** [Clone the repository](https://github.com/tamnva/SWATTools), "
+        "install SWATTools and open the project in Codex. "
+        "The **AGENTS.md** guide connects Codex to the project’s research skills. "
+        "Codex requires separate setup and does not run inside this web app."
+    )
     st.subheader("Built on shared science")
     st.write("We gratefully acknowledge the model developers, data providers and scientific community behind these resources.")
     st.markdown('''

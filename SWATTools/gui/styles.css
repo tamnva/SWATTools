@@ -13,41 +13,28 @@ body:not(:has(.stVegaLiteChart)) #vg-tooltip-element {display:none !important}
 .st-key-calibration_manual_plot_frame :is(canvas.marks,svg.marks) {
   max-width:100%;height:auto !important;
 }
-.agentic-figure {margin:1.5rem 0;padding:clamp(1rem,3vw,2rem);border:1px solid #829c9860;
-  border-radius:20px;background:var(--secondary-background-color);color:var(--text-color)}
-.agentic-heading h3 {font-size:1.5rem;padding:.5rem 0}
-.agentic-heading p {margin:0 0 1rem}
-.agentic-question {border-left:4px solid #d5a047;padding:.7rem 1rem;margin-bottom:1.4rem}
-.agentic-question strong {display:block}
-.agentic-loop {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.3rem;
-  list-style:none;padding:0 !important;margin:0 !important}
-.agentic-loop li {position:relative;padding:1rem;border:1px solid #829c9860;
-  border-radius:12px;background:var(--background-color);margin:0}
-.agentic-loop li:not(:last-child)::after {content:'→';position:absolute;right:-1.15rem;
-  top:1.2rem;font-size:1.1rem;color:var(--text-color)}
-.agentic-number {display:block;color:#a97014;font-size:1.4rem;font-weight:800;margin-bottom:.6rem}
-.agentic-loop strong {display:block;font-size:1rem}
-.agentic-loop p {font-size:.9rem;line-height:1.55;margin:.6rem 0}
-.agentic-loop small {display:block;font-size:.8rem;border-top:1px solid #829c9840;padding-top:.7rem}
-.agentic-feedback {display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;
-  padding:1rem;margin-top:1rem;border:1px dashed #829c98;border-radius:12px}
-.agentic-feedback > span:last-child {font-size:.85rem}
-.agentic-outcomes {display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem}
-.agentic-outcomes > div {background:#164f4b;color:#fff;padding:1rem;border-radius:12px}
-.agentic-outcomes strong,.agentic-outcomes span {display:block}
-.agentic-outcomes span {font-size:.9rem;margin-top:.4rem;color:#e0f2ec}
-.agentic-figure figcaption {font-size:.8rem;line-height:1.5;margin-top:1rem}
-@media(max-width:1000px) {.agentic-loop {grid-template-columns:1fr 1fr}
-  .agentic-loop li::after {display:none}}
-@media(max-width:600px) {.agentic-loop,.agentic-outcomes {grid-template-columns:1fr}}
-.about-eyebrow {font-size:.75rem;font-weight:700;letter-spacing:.1em}
-.about-cards {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1rem 0}
-.about-cards article {border:1px solid #829c9860;border-top:3px solid #d5a047;
-  border-radius:14px;padding:1.3rem;background:var(--secondary-background-color)}
-.about-cards h3 {font-size:1.15rem;line-height:1.35;margin:.6rem 0;padding:0}
-.about-cards p {font-size:.95rem;line-height:1.65;margin:0}
+.about-modes,.about-study ol {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;
+}
+.about-modes article,.about-study {
+  border-radius:16px;padding:clamp(1rem,2vw,1.7rem);
+}
+.about-modes article:first-child {background:#e2f2eb;color:#113e39}
+.about-modes article:last-child {background:linear-gradient(115deg,#113e39,#17645c);color:#fff}
+.about-eyebrow {
+  display:block;font-size:.78rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+}
+.about-modes article:last-child .about-eyebrow {color:#ffda90}
+.about-modes h2,.about-study h2 {
+  color:inherit;font-size:clamp(1.25rem,1.7vw,1.65rem);line-height:1.25;padding:.55rem 0;
+}
+.about-modes article p {color:inherit;line-height:1.55;margin:0}
+.about-study {border:1px solid #829c9860;background:var(--secondary-background-color)}
+.about-study ol {grid-template-columns:repeat(3,minmax(0,1fr));list-style:none;padding:0;margin:.65rem 0 0}
+.about-study ol li {border-left:3px solid #d5a047;padding-left:1rem;margin:0;line-height:1.55}
+.about-study strong {display:block;margin-bottom:.3rem}
 .st-key-about_responsibility {border-left:4px solid #d5a047 !important}
-@media(max-width:850px) {.about-cards {grid-template-columns:1fr}}
+@media(max-width:850px) {.about-modes,.about-study ol {grid-template-columns:1fr}}
 /* About is a full-width landing view; workflow navigation restores the sidebar. */
 .stApp:has(.st-key-about_panel) [data-testid="stSidebar"],
 .stApp:has(.st-key-about_panel) [data-testid="stSidebarCollapsedControl"] {

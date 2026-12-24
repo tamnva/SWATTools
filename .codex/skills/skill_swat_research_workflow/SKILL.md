@@ -1,5 +1,5 @@
 ---
-name: skill_swat-research-workflow
+name: skill_swat_research_workflow
 description: Coordinate a bounded SWAT research experiment with fixed objectives, specialist handoffs, paired runs and reproducible evidence.
 ---
 
@@ -11,4 +11,4 @@ Follow the [project routing](../../../AGENTS.md): design the scenario, map or im
 
 Carry the experiment ID, objective version, hypothesis, baseline ID, scenario config, run manifests and evaluation result through the handoffs. Preserve originals; freeze baseline calibration and pair forcing and parameters. Check output validity before scoring. Iterate only when there is a specific evidence-based next hypothesis within budget. Respect the agreed stopping rule and complete any requested validation and reporting. Report achievements or failures with metrics, provenance, uncertainty and trade-offs; never redefine success after viewing results.
 
-See [objective scoring](../skill_hydrological-objectives/SKILL.md) and [run provenance](../skill_compile_swat/SKILL.md).
+See [objective scoring](../skill_hydrological_objectives/SKILL.md) and [run provenance](../skill_compile_swat/SKILL.md).

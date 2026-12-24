@@ -1,5 +1,5 @@
 ---
-name: skill_hydrological-objectives
+name: skill_hydrological_objectives
 description: Score predeclared SWAT flood and low-flow objectives on paired discharge time series.
 ---
 

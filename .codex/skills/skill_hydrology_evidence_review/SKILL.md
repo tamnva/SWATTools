@@ -1,5 +1,5 @@
 ---
-name: skill_hydrology-evidence-review
+name: skill_hydrology_evidence_review
 description: Review evidence for SWAT management measures and assess transferability to the study basin.
 ---
 

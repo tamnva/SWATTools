@@ -1,13 +1,25 @@
 # SWATTools task routing
 
-Read the relevant skills before acting. Follow the links directly if a client does not list a project skill. No named specialist profiles are required.
+Read the relevant skills before acting. Follow the links directly if a client does not list a project skill.
 
-- Research: [literature and transferability](.codex/skills/skill_hydrology-evidence-review/SKILL.md), [scenario design](.codex/skills/skill_swat-conceptual-design/SKILL.md), [code mapping](.codex/skills/skill_swat-code-mapping/SKILL.md), and [paired experiments](.codex/skills/skill_swat-research-workflow/SKILL.md).
-- Implementation: [Python](.codex/skills/skill_python_coding/SKILL.md), [GIS](.codex/skills/skill_swat-gis/SKILL.md), [SWAT input writers](.codex/skills/skill_swat-input-writer/SKILL.md), and [Fortran](.codex/skills/skill_swat-fortran-change/SKILL.md).
-- Land-use change: [HRU reconstruction and parameter transfer](.codex/skills/skill_landuse-change/SKILL.md).
-- Streamlit: use the developing-with-streamlit skill first (fallback: `~/.agents/skills/developing-with-streamlit/SKILL.md`), then [UI](.codex/skills/skill_swat-research-interface/SKILL.md) or [hosted deployment](.codex/skills/skill_streamlit_swat_deployment/SKILL.md). Keep calculations and file formats in shared services.
-- Execution and evaluation: [build, run and extract](.codex/skills/skill_compile_swat/SKILL.md), [calibrate and validate](.codex/skills/skill_swat-calibration/SKILL.md), [diagnose scenarios](.codex/skills/skill_scenario-diagnosis/SKILL.md), and [score declared objectives](.codex/skills/skill_hydrological-objectives/SKILL.md).
-- Calibration against observations: use [calibration](.codex/skills/skill_swat-calibration/SKILL.md) for any variable, location or objective, including joint fits and custom metrics. Combine with build/run/extract and, for new catchments, GIS. Respect calibration-only requests; replaying a fit is not validation.
+For multi-stage research and new model processes use the [research framework](tests/research_framework.md).
+The main chat coordinates and dispatches relevant roles. If profiles are unavailable, follow their instructions directly and disclose any lack of independent review.
+
+- [agent_research_coordinator](.codex/agents/agent_research_coordinator.toml): Plan and synthesize SWAT research across specialist roles.
+- [agent_literature_researcher](.codex/agents/agent_literature_researcher.toml): Find evidence for physical mechanisms and parameter transfer.
+- [agent_conceptual_scientist](.codex/agents/agent_conceptual_scientist.toml): Translate physical processes into falsifiable model equations.
+- [agent_swat_model_engineer](.codex/agents/agent_swat_model_engineer.toml): Trace SWAT capabilities and implement missing processes in inputs or Fortran.
+- [agent_swat_calibration](.codex/agents/agent_swat_calibration.toml): Evaluate baseline fitness and freeze comparable parameter sets.
+- [agent_experiment_manager](.codex/agents/agent_experiment_manager.toml): Execute reproducible controls, paired scenarios and ensembles.
+- [agent_scientific_evaluator](.codex/agents/agent_scientific_evaluator.toml): Score quantity, quality and co-benefits on valid matched simulations.
+- [agent_scientific_reviewer](.codex/agents/agent_scientific_reviewer.toml): Independently challenge process design, implementation and physical plausibility.
+
+- Research: [literature and transferability](.codex/skills/skill_hydrology_evidence_review/SKILL.md), [scenario design](.codex/skills/skill_swat_conceptual_design/SKILL.md), [code mapping](.codex/skills/skill_swat_code_mapping/SKILL.md), and [paired experiments](.codex/skills/skill_swat_research_workflow/SKILL.md).
+- Implementation: [Python](.codex/skills/skill_python_coding/SKILL.md), [GIS](.codex/skills/skill_swat_gis/SKILL.md), [SWAT input writers](.codex/skills/skill_swat_input_writer/SKILL.md), and [Fortran](.codex/skills/skill_swat_fortran_change/SKILL.md).
+- Land-use change: [HRU reconstruction and parameter transfer](.codex/skills/skill_landuse_change/SKILL.md).
+- Streamlit: use the developing-with-streamlit skill first (fallback: `~/.agents/skills/developing-with-streamlit/SKILL.md`), then [UI](.codex/skills/skill_swat_research_interface/SKILL.md) or [hosted deployment](.codex/skills/skill_streamlit_swat_deployment/SKILL.md). Keep calculations and file formats in shared services.
+- Execution and evaluation: [build, run and extract](.codex/skills/skill_compile_swat/SKILL.md), [calibrate and validate](.codex/skills/skill_swat_calibration/SKILL.md), [diagnose scenarios](.codex/skills/skill_scenario_diagnosis/SKILL.md), and [score declared objectives](.codex/skills/skill_hydrological_objectives/SKILL.md).
+- Calibration against observations: use [calibration](.codex/skills/skill_swat_calibration/SKILL.md) for any variable, location or objective, including joint fits and custom metrics. Combine with build/run/extract and, for new catchments, GIS. Respect calibration-only requests; replaying a fit is not validation.
 - Git: [inspect](.codex/skills/skill_git_workflow/SKILL.md), [review](.codex/skills/skill_git_review/SKILL.md), [commit](.codex/skills/skill_git_commit/SKILL.md), [push](.codex/skills/skill_git_push/SKILL.md), or [resolve conflicts](.codex/skills/skill_git_conflict/SKILL.md).
 - Skill and routing maintenance: [capability optimization](.codex/skills/skill_capability_optimization/SKILL.md).
 

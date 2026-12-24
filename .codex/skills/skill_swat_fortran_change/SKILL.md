@@ -1,5 +1,5 @@
 ---
-name: skill_swat-fortran-change
+name: skill_swat_fortran_change
 description: Implement and verify an in-scope SWAT Fortran process change when inputs cannot represent the intervention.
 ---
 

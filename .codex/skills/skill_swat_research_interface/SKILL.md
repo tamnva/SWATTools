@@ -1,5 +1,5 @@
 ---
-name: skill_swat-research-interface
+name: skill_swat_research_interface
 description: Add or refine research objectives, scenario controls, run status, results and GIS visualization maps in the existing SWATTools Streamlit interface.
 ---
 
@@ -11,7 +11,7 @@ Verify the affected user path across reruns and check for stale selections. Repo
 
 ## Post-delineation edits
 
-Use the Model setup map and existing background job. Follow the [GIS editing rules](../skill_swat-gis/SKILL.md). Keep outlet picking separate from split clicks. Preview merge selections locally in the map and validate confirmed commands against the active revision in Python. Publish fresh GIS layers and record undo history only after success. Clear stale selections, HRUs, generated-model state and ID-based assignments. Test click toggles, right-click and visible actions, viewport retention, invalid groups, undo and session export. Check Leaflet interactions in a browser; Streamlit AppTest alone does not run iframe JavaScript.
+Use the Model setup map and existing background job. Follow the [GIS editing rules](../skill_swat_gis/SKILL.md). Keep outlet picking separate from split clicks. Preview merge selections locally in the map and validate confirmed commands against the active revision in Python. Publish fresh GIS layers and record undo history only after success. Clear stale selections, HRUs, generated-model state and ID-based assignments. Test click toggles, right-click and visible actions, viewport retention, invalid groups, undo and session export. Check Leaflet interactions in a browser; Streamlit AppTest alone does not run iframe JavaScript.
 
 ## Visualization maps
 

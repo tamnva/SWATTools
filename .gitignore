@@ -6,6 +6,7 @@
 /SWATTools/gui/__pycache__
 *.whl
 /tests/*
+!/tests/research_framework.md
 !/tests/test_named_outputs.py
 !/tests/test_dem_extent.py
 !/tests/test_basin_edits.py

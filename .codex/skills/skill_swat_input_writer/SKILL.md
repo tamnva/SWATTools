@@ -1,5 +1,5 @@
 ---
-name: skill_swat-input-writer
+name: skill_swat_input_writer
 description: Write or revise SWAT2012 model setup and scenario input files, including reservoir .res values, units, comments and fixed-width records.
 ---
 

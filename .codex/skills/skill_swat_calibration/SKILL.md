@@ -1,5 +1,5 @@
 ---
-name: skill_swat-calibration
+name: skill_swat_calibration
 description: Calibrate one or more SWAT variables at observed locations using built-in or custom objectives, track trials, replay selected fits and optionally validate or freeze paired baselines.
 ---
 
@@ -28,13 +28,13 @@ Use `calculate_objective(observed, simulated, objective)` with an explicit key. 
 
 ## Search and verify
 
-1. Score unchanged inputs first. Diagnose residuals by process, season and location. Trace candidate parameters through [code mapping](../skill_swat-code-mapping/SKILL.md) and check that changes affect the intended output. Use physically defensible bounds and distinguish multipliers, relative increments and absolute values, including layers, clipping and dependent values.
+1. Score unchanged inputs first. Diagnose residuals by process, season and location. Trace candidate parameters through [code mapping](../skill_swat_code_mapping/SKILL.md) and check that changes affect the intended output. Use physically defensible bounds and distinguish multipliers, relative increments and absolute values, including layers, clipping and dependent values.
 2. Record seed, bounds and stopping rule. Build each proposal from immutable originals in isolated workers. Log trial ID, vector, status, paired counts, each raw score, constraint results and rank or best-so-far after each attempt. Never score stale output from a failed run.
 3. Preserve selected inputs and dated series before worker reuse. Follow [unchanged replay](../skill_compile_swat/SKILL.md#interrupted-setup-and-unchanged-replay). Compare every target's dates and values, recompute all objectives and check unrounded thresholds. Investigate discrepancies before claiming success.
 4. Report target-specific residuals, trade-offs and near-bound parameters. Replay checks reproducibility, not predictive skill. If validation is requested, evaluate frozen parameters on held-out dates without retuning. For paired interventions, freeze the accepted baseline or ensemble and pair by parameter set and forcing. Do not separately recalibrate interventions; treat structural recalibration as a separate model comparison.
 
 ## Discharge-specific checks
 
-- For a new outlet, follow [GIS](../skill_swat-gis/SKILL.md). Compare requested and snapped coordinates in metres, check DEM edge contact, contributing area and unassigned cells. Trace active routing to each gauge; do not assume reach 1. Distinguish user-supplied station identity from independently verified coordinates.
+- For a new outlet, follow [GIS](../skill_swat_gis/SKILL.md). Compare requested and snapped coordinates in metres, check DEM edge contact, contributing area and unassigned cells. Trace active routing to each gauge; do not assume reach 1. Distinguish user-supplied station identity from independently verified coordinates.
 - For daily `output.rch` without years, check each reach's entire Julian-day sequence including leap days. Cross-check year/day against `watout.dat` when it represents the same outlet. Prefer higher-precision FLOW_OUTcms for routed discharge. Do not shift dates to improve fit.
 - Inspect flood magnitude and timing, recession, low flows and volume bias separately from aggregate fit. Positive HRU SURLAG overrides the basin fallback in `readhru.f90`. In this build `subbasin.f90` calls `gwmod_deep` and adds deep return flow, so RCHRG_DP is not a permanent loss fraction.

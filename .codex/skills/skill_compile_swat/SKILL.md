@@ -13,7 +13,7 @@ Use the package entry points below; the workflow does not depend on scripts in t
 3. **Run in isolation.** Call `SWATTools.run_model.run_model_from_config(config_file)` or run `python -m SWATTools.run_model --config <config>`. Use a unique experiment ID and a new `model_run.output_dir` outside the source model. Resolve relative paths against the config file's directory. The example in `SWATTools/data/user_data/user_config.json` points to the output of its setup step, not a pre-existing test fixture. Verify the resolved paths. Rebase relative paths when copying a config.
 4. **Verify and hand off.** Use the output selection format in `SWATTools/data/user_data/user_outputs.json` for `model_run.output_extraction`; verify dates, outlet, units and coverage in the extracted series. Check `run_manifest.json` for `completed: true` and the listed `output_files`; failed or partial runs are invalid. Pass along the manifest, `parameter_sets.csv`, `parameter_selection.json`, `output_extraction.json` and available logs. Record input and executable hashes, revision and compiler settings separately when needed; the run manifest does not supply these automatically.
 
-For baseline/scenario comparisons, preserve original inputs and keep forcing, dates, output settings and paired parameter values identical except for the declared intervention. Reuse the accepted parameter table via `model_run.input_parameters.from_input_file.parameter_file` with matching selection columns. Compare common outputs; keep intervention-only series separate. See [pairing checks](../skill_scenario-diagnosis/SKILL.md).
+For baseline/scenario comparisons, preserve original inputs and keep forcing, dates, output settings and paired parameter values identical except for the declared intervention. Reuse the accepted parameter table via `model_run.input_parameters.from_input_file.parameter_file` with matching selection columns. Compare common outputs; keep intervention-only series separate. See [pairing checks](../skill_scenario_diagnosis/SKILL.md).
 
 ## Extracting calibration targets
 
@@ -27,7 +27,7 @@ Resolve each `(output_file, column_name, location)` with `SWATTools/run_model/ou
 | End-of-period soil water (mm) | `output.hru` / `sw_end_mm` | HRU |
 | Storage (m³) | `output.rsv` / `volume_m3` | Reservoir; see below |
 
-Keep a mapping from each observed series to its physical location, selection, extracted filename and simulation ID. Match worker `parameterset` to `simulation_id`, not worker number. If a quantity is absent, check the writer and extraction support before proposing a documented derivation or code change. Never silently substitute a proxy. See [calibration](../skill_swat-calibration/SKILL.md) for observation matching and scoring.
+Keep a mapping from each observed series to its physical location, selection, extracted filename and simulation ID. Match worker `parameterset` to `simulation_id`, not worker number. If a quantity is absent, check the writer and extraction support before proposing a documented derivation or code change. Never silently substitute a proxy. See [calibration](../skill_swat_calibration/SKILL.md) for observation matching and scoring.
 
 ## Interrupted setup and unchanged replay
 

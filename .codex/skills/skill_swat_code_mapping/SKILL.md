@@ -1,5 +1,5 @@
 ---
-name: skill_swat-code-mapping
+name: skill_swat_code_mapping
 description: Trace proposed hydrological interventions to existing SWAT inputs, parameters or source code.
 ---
 

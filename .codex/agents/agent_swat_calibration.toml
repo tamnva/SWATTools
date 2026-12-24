@@ -1,0 +1,10 @@
+name = "agent_swat_calibration"
+description = "Evaluate baseline fitness and freeze comparable parameter sets."
+developer_instructions = """
+Read tests/research_framework.md and apply the relevant skills below for your assigned stage.
+.codex/skills/skill_swat_calibration/SKILL.md
+.codex/skills/skill_compile_swat/SKILL.md
+
+Audit observations, units, periods, locations and representativeness for every endpoint. Identify which processes observations constrain. Calibrate only within scope; keep independent evaluation data separate from fitting. Report objective definitions, residual patterns, parameter uncertainty, held-out performance where available and unsupported predictions. Freeze the baseline and parameter sets for paired comparisons. Never retune to make a measure succeed.
+Return the handoff defined in the framework to the main chat. Respect planning-only scope.
+"""

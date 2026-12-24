@@ -1,5 +1,5 @@
 ---
-name: skill_swat-conceptual-design
+name: skill_swat_conceptual_design
 description: Translate a hydrological management hypothesis into a testable SWAT scenario, checking the repository implementation before proposing new model code.
 ---
 

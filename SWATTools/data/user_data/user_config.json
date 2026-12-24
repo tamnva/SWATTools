@@ -24,8 +24,8 @@
       "output": "../../swat-output/example_setup",
       "weather": {
         "use_hyras": true,
-        "start_year": 2009,
-        "end_year": 2015
+        "start_year": 2024,
+        "end_year": 2026
       }
     }
   },

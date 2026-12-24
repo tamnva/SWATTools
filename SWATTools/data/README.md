@@ -8,7 +8,12 @@ This package prepares SWAT hydrological model inputs using:
 - Soil: [BUEK1000](https://download.bgr.de/bgr/Boden/BUEK1000DE/shp/buek1000de_v21.zip).
 - Land use: [CORINE Land Cover 2018](https://land.copernicus.eu/en/products/corine-land-cover/clc2018).
 - Weather: [DWD HYRAS](https://opendata.dwd.de/climate_environment/CDC/grids_germany/daily/hyras_de/precipitation/).
-- flow_cms_outlet.csv: Streamflow at Steinerne Renne (https://hochwasservorhersage.sachsen-anhalt.de/)
+- [flow_cms_outlet.csv](./user_data/flow_cms_outlet.csv): Daily discharge (m³/s) from the supplied Selke (Silberhütte) example series, 2010–2015. All dates are marked for calibration, not independent validation.
+
+The packaged example uses the Selke outlet at 51.631126° N, 11.096832° E
+with the original land cover, one subbasin (about 101.42 km²) and 42 HRUs.
+The simulation starts in 2009 for a one-year warm-up. Setup generates
+default model parameters, not the fitted parameters of a calibration run.
 
 The packaged inputs currently cover **Germany only**, so the default setup is restricted to Germany. A future European extension could use [E-OBS gridded weather data](https://www.ecad.eu/download/ensembles/download.php) alongside suitable Europe-wide terrain, soil, and land-use inputs. E-OBS integration is not implemented.
 

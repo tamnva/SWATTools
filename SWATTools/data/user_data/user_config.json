@@ -7,15 +7,15 @@
     "soil_lookup": "../dem_landuse_soil/user_soil_lookup.csv",
     "qswat_database": "../default_data/QSWATRef2012.sqlite",
     "climate_data_dir": "../metero_data",
-    "latitude_min_max": [51.6, 51.9],
-    "longitude_min_max": [10.5, 10.9],
+    "latitude_min_max": [51.49, 51.75],
+    "longitude_min_max": [10.75, 11.2],
     "outlet": {
-      "longitude": 10.724196,
-      "latitude": 51.816741
+      "longitude": 11.096832,
+      "latitude": 51.631126
     },
     "delineation": {
-      "subbasin_area_km2": 5.0,
-      "snap_radius_m": 2000.0
+      "subbasin_area_km2": 70.0,
+      "snap_radius_m": 500.0
     },
     "hru": {
       "slope_threshold_percent": 10.0
@@ -24,8 +24,8 @@
       "output": "../../swat-output/example_setup",
       "weather": {
         "use_hyras": true,
-        "start_year": 2024,
-        "end_year": 2026
+        "start_year": 2009,
+        "end_year": 2015
       }
     }
   },

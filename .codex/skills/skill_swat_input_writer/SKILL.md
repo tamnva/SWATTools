@@ -5,6 +5,8 @@ description: Write or revise SWAT2012 model setup and scenario input files, incl
 
 # SWAT input writer
 
+When transferring external rotations (e.g. HYPE), document the land-use crosswalk and starting phase. Convert elemental N to product mass using the actual mineral and organic fractions, distribute each dose over its specified period, and avoid double-counting automatic fertilizer or internally recycled residues. Check both parsed annual N totals and executed operations per HRU/year; rate agreement alone does not prove execution.
+
 Trace the setup and scenario callers to the shared writer. Check the matching Fortran READ statements, formats and conversions in `SWATTools/model_code` before changing records. Use the units stored on disk, not internal model units.
 
 For single-value parameter records, follow the pond input style: right-align ordinary values in 16 columns, pad through column 20, then write `| ABBREV: Brief description [unit]`. The pipe is in column 21 (one-based). If the value exceeds 20 characters, preserve it and insert four spaces before the pipe. Use uppercase abbreviations and indicate dimensionless values with `[-]` or a meaningful label such as `[code]`.

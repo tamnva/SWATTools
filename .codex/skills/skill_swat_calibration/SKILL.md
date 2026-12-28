@@ -5,6 +5,16 @@ description: Calibrate one or more SWAT variables at observed locations using bu
 
 # SWAT calibration
 
+## Reusable checks
+
+From the repository root use `python -m SWATTools.run_model.calibration_checks` with a subcommand below instead of rewriting one-off scripts or printing entire logs. [Helper source](../../../SWATTools/run_model/calibration_checks.py). Examples use illustrative columns and thresholds; substitute the actual contract.
+
+- `daily raw.csv daily.csv --timestamp time --value concentration --missing -9999`: unweighted mean of valid local samples, including partial days, with counts and blank gaps. Use only for mean quantities. Resolve ambiguous dates, time zones and duplicates first; specify `--encoding`, `--sep` and repeated `--missing` as needed. Writes a new file only.
+- `score pairs.csv --start 2010-01-01 --end 2017-12-31 --target obs_Q sim_Q .8 --target obs_N sim_N .7`: one complete dated daily realization, separate observation masks, inclusive NSE minima. Exit 0 pass, 1 miss, 2 invalid. Verify units and location first. For separate ensemble files use the package performance table.
+- `progress stage1.csv stage2.csv --target Q .8 --target N .7`: log columns `trial` and precomputed NSEs. If `status` exists, only ok, success or completed count. Reports invalid rows, joint passes and the row with the largest worst margin, not independent maxima. Use at milestones, not in a tight loop. This summary does not replace the declared selector or frozen replay.
+
+When adapting the objective helper, pass aligned arrays rather than mixing a date-indexed Series and an unindexed simulation. Archive every feasible vector and its series by trial ID before reusing a worker; the last passing trial need not be the selected one.
+
 ## Define each target before searching
 
 - Record the observed quantity, source, spatial coverage, model output and location, units, timestep, aggregation, transformation, scoring dates, missing-data policy and objective. Separate optimization objectives from diagnostics and hard acceptance criteria. Preserve the requested metric, direction, threshold and strict or inclusive comparison. Do not assume outlet discharge, NSE or a numerical threshold.

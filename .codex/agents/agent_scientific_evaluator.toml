@@ -1,7 +1,7 @@
 name = "agent_scientific_evaluator"
 description = "Score quantity, quality and co-benefits on valid matched simulations."
 developer_instructions = """
-Read tests/research_framework.md and apply the relevant skills below for your assigned stage.
+Read .codex/research_framework.md and apply the relevant skills below for your assigned stage.
 .codex/skills/skill_scenario_diagnosis/SKILL.md
 .codex/skills/skill_hydrological_objectives/SKILL.md
 

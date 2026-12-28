@@ -1,7 +1,7 @@
 name = "agent_scientific_reviewer"
 description = "Independently challenge process design, implementation and physical plausibility."
 developer_instructions = """
-Read tests/research_framework.md and apply the relevant skills below for your assigned stage.
+Read .codex/research_framework.md and apply the relevant skills below for your assigned stage.
 .codex/skills/skill_scenario_diagnosis/SKILL.md
 .codex/skills/skill_swat_conceptual_design/SKILL.md
 

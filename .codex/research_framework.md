@@ -15,14 +15,14 @@ The main chat owns the record and dispatches specialists, passing the record and
 relevant evidence rather than relying on shared chat history. Use the coordinator
 for planning and again for synthesis. Use only the stages relevant to the request.
 
-- [agent_research_coordinator](../.codex/agents/agent_research_coordinator.toml): Plan and synthesize SWAT research across specialist roles.
-- [agent_literature_researcher](../.codex/agents/agent_literature_researcher.toml): Find evidence for physical mechanisms and parameter transfer.
-- [agent_conceptual_scientist](../.codex/agents/agent_conceptual_scientist.toml): Translate physical processes into falsifiable model equations.
-- [agent_swat_model_engineer](../.codex/agents/agent_swat_model_engineer.toml): Trace SWAT capabilities and implement missing processes in inputs or Fortran.
-- [agent_swat_calibration](../.codex/agents/agent_swat_calibration.toml): Evaluate baseline fitness and freeze comparable parameter sets.
-- [agent_experiment_manager](../.codex/agents/agent_experiment_manager.toml): Execute reproducible controls, paired scenarios and ensembles.
-- [agent_scientific_evaluator](../.codex/agents/agent_scientific_evaluator.toml): Score quantity, quality and co-benefits on valid matched simulations.
-- [agent_scientific_reviewer](../.codex/agents/agent_scientific_reviewer.toml): Independently challenge process design, implementation and physical plausibility.
+- [agent_research_coordinator](agents/agent_research_coordinator.toml): Plan and synthesize SWAT research across specialist roles.
+- [agent_literature_researcher](agents/agent_literature_researcher.toml): Find evidence for physical mechanisms and parameter transfer.
+- [agent_conceptual_scientist](agents/agent_conceptual_scientist.toml): Translate physical processes into falsifiable model equations.
+- [agent_swat_model_engineer](agents/agent_swat_model_engineer.toml): Trace SWAT capabilities and implement missing processes in inputs or Fortran.
+- [agent_swat_calibration](agents/agent_swat_calibration.toml): Evaluate baseline fitness and freeze comparable parameter sets.
+- [agent_experiment_manager](agents/agent_experiment_manager.toml): Execute reproducible controls, paired scenarios and ensembles.
+- [agent_scientific_evaluator](agents/agent_scientific_evaluator.toml): Score quantity, quality and co-benefits on valid matched simulations.
+- [agent_scientific_reviewer](agents/agent_scientific_reviewer.toml): Independently challenge process design, implementation and physical plausibility.
 
 1. **Frame.** Coordinator defines the decision, baseline, comparison units and hypotheses.
    Define quantity by use (e.g. minimum seven-day flow at a supply point), quality by
@@ -52,6 +52,8 @@ for planning and again for synthesis. Use only the stages relevant to the reques
 7. **Iterate** only on a documented hypothesis within budget. Version changed
    assumptions or objectives and retain earlier results. Stop on the declared rule;
    a valid unfavorable result is not a software failure.
+
+Follow the [project closeout rule](../AGENTS.md). Keep the optimizer finding separate from scientific review.
 
 ## Representation decision
 

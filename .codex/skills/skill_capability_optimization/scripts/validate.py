@@ -20,7 +20,9 @@ def validate(root: Path) -> list[str]:
         errors.append("Expected project skills")
     routes = {}
     owners = {p.stem for p in agents}
-    for path in [guide, *agents, *skills]:
+    framework = root / ".codex/research_framework.md"
+    references = (root / ".codex/skills").glob("*/references/*.md")
+    for path in [guide, framework, *agents, *skills, *references]:
         label = path.relative_to(root)
         try:
             text = path.read_text(encoding="utf-8-sig")
@@ -29,19 +31,19 @@ def validate(root: Path) -> list[str]:
                 expected = path.stem
                 instructions = data.get("developer_instructions")
                 if not isinstance(instructions, str) or not instructions.strip():
-                    errors.append(f"{label}: missing developer_instructions")
+                    raise ValueError("missing developer_instructions")
             elif path in skills:
                 header = re.match(r"\A---\n(.*?)\n---\n", text, re.S)
                 if not header:
                     raise ValueError("missing YAML frontmatter")
                 data = yaml.safe_load(header[1])
                 expected = path.parent.name
-            else:
+            elif path == guide:
                 data = None
                 declared = set(re.findall(r"\bagent_[\w-]+", text))
                 for name in sorted(owners - declared):
                     errors.append(f"{name}: not routed in AGENTS.md")
-            if path != guide:
+            if path in agents or path in skills:
                 prefix = "agent_" if path in agents else "skill_"
                 if not expected.startswith(prefix):
                     errors.append(f"{label}: expected {prefix} prefix")
@@ -56,6 +58,8 @@ def validate(root: Path) -> list[str]:
         for name in set(re.findall(r"\bagent_[\w-]+", text)) - owners:
             errors.append(f"{label}: unknown agent {name}")
         targets = {root / ref for ref in re.findall(r"\.codex/skills/[\w-]+/SKILL\.md", text)}
+        if path in agents:
+            targets.update(root / ref for ref in re.findall(r"(?:\.codex|tests)/[\w./-]+\.md\b", instructions))
         for ref in re.findall(r"\]\(([^)#]+)", text):
             if "://" not in ref:
                 targets.add((path.parent / ref).resolve())

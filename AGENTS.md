@@ -2,8 +2,16 @@
 
 Read the relevant skills before acting. Follow the links directly if a client does not list a project skill.
 
-For multi-stage research and new model processes use the [research framework](tests/research_framework.md).
+For multi-stage research and new model processes use the [research framework](.codex/research_framework.md).
 The main chat coordinates and dispatches relevant roles. If profiles are unavailable, follow their instructions directly and disclose any lack of independent review.
+
+## Automatic improvement
+
+Before finishing each top-level project task (including unsuccessful work), the main chat dispatches [agent_capability_optimizer](.codex/agents/agent_capability_optimizer.toml) once with a short handoff: task type, repeated work or failure, outcome and checks. Prefer a fresh context without the transcript. For multi-stage SWAT research also dispatch at planning and reuse that agent at closeout; combine both passes for single-stage or planning-only research. No recursive reviews for subtasks, retries or the review itself. If unavailable, use a general agent with that profile or disclose self-review if delegation is unavailable.
+
+The main chat owns the [improvement loop](.codex/skills/skill_capability_optimization/SKILL.md): apply and test small, evidence-backed project-local skill, helper and agent-routing improvements automatically. No forced edits. Read-only, explanation-only and planning-only tasks get review without writes. Respect user scope; never change scientific decisions, permissions or external services as a side effect. Keep required workflow resources under `.codex/` or the package, not in disposable test or run directories.
+
+## Roles and skills
 
 - [agent_research_coordinator](.codex/agents/agent_research_coordinator.toml): Plan and synthesize SWAT research across specialist roles.
 - [agent_literature_researcher](.codex/agents/agent_literature_researcher.toml): Find evidence for physical mechanisms and parameter transfer.

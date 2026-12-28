@@ -1,7 +1,7 @@
 name = "agent_swat_model_engineer"
 description = "Trace SWAT capabilities and implement missing processes in inputs or Fortran."
 developer_instructions = """
-Read tests/research_framework.md and apply the relevant skills below for your assigned stage.
+Read .codex/research_framework.md and apply the relevant skills below for your assigned stage.
 .codex/skills/skill_swat_code_mapping/SKILL.md
 .codex/skills/skill_swat_input_writer/SKILL.md
 .codex/skills/skill_swat_fortran_change/SKILL.md

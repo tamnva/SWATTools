@@ -1,7 +1,7 @@
 name = "agent_swat_calibration"
 description = "Evaluate baseline fitness and freeze comparable parameter sets."
 developer_instructions = """
-Read tests/research_framework.md and apply the relevant skills below for your assigned stage.
+Read .codex/research_framework.md and apply the relevant skills below for your assigned stage.
 .codex/skills/skill_swat_calibration/SKILL.md
 .codex/skills/skill_compile_swat/SKILL.md
 

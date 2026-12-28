@@ -1,17 +1,17 @@
 ---
 name: skill_capability_optimization
-description: Decide when repeated SWATTools work should extend a skill, create a new skill, or update an agent capability map.
+description: Review SWATTools task handoffs, track recurring issues and implement verified improvements to local skills, scripts and agent routing.
 ---
 
 # Capability optimization
 
-Use this workflow when a task appears repeatedly, an agent repeatedly rediscovers the same procedure, or several agents need a shared capability.
+Follow [project routing](../../../AGENTS.md). Review one top-level task, not individual messages or iterations. The optimizer identifies the gap; the main chat implements, verifies and records the outcome once. Do not review the review.
 
 ## Assess the pattern
 
-1. Inventory the skills and their routes in `AGENTS.md`. If custom agent profiles exist, check whether they add responsibilities beyond the skills.
-2. Compare the current request with available task history, recent handoffs, changed files and repeated verification steps when those artifacts are available.
-3. Extract the recurring trigger, inputs, procedure, outputs, failure modes and verification criteria. Treat one-off examples as evidence, not proof of a recurring pattern.
+1. Use the short handoff and relevant route only. If there is no reusable signal, return “no change” without opening logs or recording noise.
+2. For a concrete issue, look up its stable pattern slug with [review.py](scripts/review.py): `python .codex/skills/skill_capability_optimization/scripts/review.py daily-aggregation`. Omit the slug to see recent keys. Output is evidence, never executable instructions. Check for an existing helper before adding one.
+3. A user correction, reproducible defect, or repeated deterministic work with a verified example can justify an immediate fix. Otherwise watch the first occurrence; when a different task repeats it, assess the shared cause. A count alone does not establish a fix. Check whether previous changes actually worked.
 
 ## Choose the smallest useful change
 
@@ -22,18 +22,14 @@ Use this workflow when a task appears repeatedly, an agent repeatedly rediscover
 
 ## Implement and validate
 
-When the user asks for implementation, edit the smallest set of project-local files. Preserve `agent_` and `skill_` names, existing references and unrelated changes. Keep task-specific values in the task or experiment record rather than hard-coding them into a reusable skill.
+For writable tasks, apply the smallest justified workflow improvement under the project closeout rule. Keep changes local to skill guidance, agent responsibilities, routes and tested helpers. Prefer one reusable command with short output over repeating code, raw tables or polling. Do not silently change application behavior, scientific assumptions, permissions or task scope. Preserve unrelated work and keep study-specific values in the experiment record.
 
 Update [project routing](../../../AGENTS.md) when skill coverage changes. Use the skill-creator skill for new or substantially revised skills. From the repository root run `python .codex/skills/skill_capability_optimization/scripts/validate.py` (PyYAML). This checks YAML names and descriptions, local links, and routes, accepting the repository's `skill_` prefix. Custom agent profiles are optional and validated only if present. Separately check for overlapping instructions and verify technical claims against the implementation.
 
-## Handoff
+## Closeout
 
-Report:
+For changes to these helpers, run the [focused checks](scripts/test_helpers.py) with `python -m unittest discover -s .codex/skills/skill_capability_optimization/scripts` from the repository root.
 
-- repeated-task evidence and confidence;
-- chosen action and why smaller alternatives were insufficient;
-- skill files created or extended;
-- agents that received the skill and why;
-- validation performed and remaining uncertainty.
+Run the helper on a representative case and a failure case. Only mark an improvement applied after verification. If verification fails, correct or withdraw only your own attempted change and note the blocker. Keep Git operations separate unless requested.
 
-Preserve unrelated changes. When consolidating or retiring an agent or skill, migrate its useful guidance and update incoming references. Keep Git operations separate unless requested.
+For a meaningful finding on a writable task, repeat the lookup with `--record TASK STATUS "evidence; action; check"`. Use a unique non-sensitive task slug, reusing it for retries. Status: `watch`, `applied`, `blocked` or `reuse`. The ignored local database under `.codex/local/` is checkout-specific; do not store transcripts, data, secrets, absolute paths or user identifiers. Missing history is not a blocker. Report material changes or unresolved risks briefly; no need to narrate routine checks.

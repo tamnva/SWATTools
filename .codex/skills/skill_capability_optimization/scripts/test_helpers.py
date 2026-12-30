@@ -16,6 +16,21 @@ from SWATTools.run_model.calibration_checks import daily_mean, limits, progress,
 
 
 class CloseoutTests(unittest.TestCase):
+    def test_context_size(self):
+        script = Path(__file__).with_name("context_size.py")
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "sample file.md"
+            source.write_bytes(b"\xef\xbb\xbfone\r\ntwo\n")
+            result = subprocess.run([sys.executable, str(script), str(source), str(source)],
+                                    capture_output=True, text=True, check=True)
+            self.assertEqual(result.stdout.splitlines()[1].split()[:3], ["8", "2", "2"])
+            self.assertEqual(result.stdout.splitlines()[-1].split()[:3], ["16", "4", "4"])
+            self.assertNotIn("one\ntwo", result.stdout)
+            missing = subprocess.run([sys.executable, str(script), str(source.with_name("absent.md"))],
+                                     capture_output=True, text=True)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("absent.md", missing.stderr)
+
     def test_run_status(self):
         script = Path(__file__).resolve().parents[2] / "skill_compile_swat/scripts/run_status.py"
         with tempfile.TemporaryDirectory() as folder:
@@ -50,21 +65,21 @@ class CloseoutTests(unittest.TestCase):
             self.assertEqual(recent(db), [{"pattern": "dates", "tasks": 1}])
             self.assertEqual(review(db, "dates", "task-b", "reuse", "guard worked")["tasks"], 2)
 
-    def test_missing_profile_dependency(self):
+    def test_skill_routing(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            agent = root / ".codex/agents/agent_example.toml"
             skill = root / ".codex/skills/skill_example/SKILL.md"
-            agent.parent.mkdir(parents=True)
             skill.parent.mkdir(parents=True)
             skill.write_text("---\nname: skill_example\ndescription: Check\n---\n")
-            agent.write_text('name="agent_example"\ndescription="Check"\n'
-                             'developer_instructions="Read tests/missing.md"')
-            (root / "AGENTS.md").write_text("agent_example .codex/skills/skill_example/SKILL.md")
-            (root / ".codex/research_framework.md").write_text("Framework")
+            (root / "AGENTS.md").write_text("[Research](.codex/research_framework.md)")
+            framework = root / ".codex/research_framework.md"
+            framework.write_text("[Example](skills/skill_example/SKILL.md)")
+            self.assertEqual(validate(root), [])
+
+            framework.write_text("[Missing](missing.md)")
             errors = validate(root)
-            self.assertEqual(len(errors), 1)
-            self.assertIn("missing.md", errors[0])
+            self.assertTrue(any("missing.md" in error for error in errors))
+            self.assertIn("skill_example: unreachable from AGENTS.md", errors)
 
 
 class CalibrationTests(unittest.TestCase):

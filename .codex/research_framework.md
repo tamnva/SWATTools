@@ -2,58 +2,56 @@
 
 Start with a question, not a preferred outcome. Example request:
 
-> Use the research agents to compare measures for summer water supply and nitrate export.
+> Compare measures for summer water supply and nitrate export.
 > Check whether SWAT represents each mechanism. If physics is missing, design,
 > implement and test an isolated extension. Report what cannot be inferred.
 
 Specify the catchment, data and run budget when available. For a design-only question,
-stop at the design. This is a delegation protocol, not an unattended simulation service.
+stop at the design. Keep one experiment record and apply only the skills needed
+for the requested stages.
 
-## Responsibility and execution order
+## Execution order
 
-The main chat owns the record and dispatches specialists, passing the record and
-relevant evidence rather than relying on shared chat history. Use the coordinator
-for planning and again for synthesis. Use only the stages relevant to the request.
-
-- [agent_research_coordinator](agents/agent_research_coordinator.toml): Plan and synthesize SWAT research across specialist roles.
-- [agent_literature_researcher](agents/agent_literature_researcher.toml): Find evidence for physical mechanisms and parameter transfer.
-- [agent_conceptual_scientist](agents/agent_conceptual_scientist.toml): Translate physical processes into falsifiable model equations.
-- [agent_swat_model_engineer](agents/agent_swat_model_engineer.toml): Trace SWAT capabilities and implement missing processes in inputs or Fortran.
-- [agent_swat_calibration](agents/agent_swat_calibration.toml): Evaluate baseline fitness and freeze comparable parameter sets.
-- [agent_experiment_manager](agents/agent_experiment_manager.toml): Execute reproducible controls, paired scenarios and ensembles.
-- [agent_scientific_evaluator](agents/agent_scientific_evaluator.toml): Score quantity, quality and co-benefits on valid matched simulations.
-- [agent_scientific_reviewer](agents/agent_scientific_reviewer.toml): Independently challenge process design, implementation and physical plausibility.
-
-1. **Frame.** Coordinator defines the decision, baseline, comparison units and hypotheses.
+1. **Frame.** Use the [research workflow](skills/skill_swat_research_workflow/SKILL.md)
+   to define the decision, baseline, comparison units and hypotheses.
    Define quantity by use (e.g. minimum seven-day flow at a supply point), quality by
    species and endpoint (e.g. seasonal outlet nitrate-N load), and any crop or cost
    constraints. Fix dates, aggregation, tolerance and missing-data rules before scoring.
    Without agreed targets describe changes rather than declaring success.
-2. **Investigate in parallel.** Literature researcher gathers evidence; calibration
-   specialist audits observations and existing baseline; engineer inventories current
-   inputs and source. No fitting or scenario runs are implied by an audit.
-3. **Design.** Conceptual scientist reconciles those findings in a process specification.
-   Engineer traces the proposed representation from setup to outputs. Reviewer tests
-   the specification independently before new physics is coded. Return discrepancies
-   to the scientist and engineer; record the resolution, not just agreement.
-4. **Implement and verify** using the decision tree below. Reviewer checks the
-   implementation against the specification before production experiments.
-   Calibration specialist assesses the actual baseline used for comparisons.
+2. **Investigate.** Review [evidence and transfer limits](skills/skill_hydrology_evidence_review/SKILL.md),
+   [audit the baseline and observations](skills/skill_swat_calibration/SKILL.md) for each
+   endpoint and [trace the current inputs and code](skills/skill_swat_code_mapping/SKILL.md).
+   An audit does not imply fitting or running scenarios.
+3. **Design.** Write a [process specification](skills/skill_swat_conceptual_design/SKILL.md)
+   and trace the proposed representation from setup to outputs. Before coding,
+   derive expected balances and limiting cases. Check competing mechanisms,
+   identifiability, spatial scale and overlap with existing routines. Record how
+   discrepancies were resolved.
+4. **Implement and verify** using the decision tree below. Apply the relevant
+   [input writer](skills/skill_swat_input_writer/SKILL.md) or
+   [Fortran](skills/skill_swat_fortran_change/SKILL.md) skill. Check the actual code
+   against the specification and reconstruct a test from raw diagnostics before
+   production runs. Assess the baseline used for comparisons.
    If a change also alters baseline physics, evaluate that structural change separately
    and re-establish baseline suitability before attributing effects to management.
-5. **Experiment.** Manager pairs controls and interventions on the same candidate
-   build. Keep the original-build regression separate. Compare each measure alone
+5. **Experiment.** Use the [run skill](skills/skill_compile_swat/SKILL.md) to pair
+   controls and interventions on the same candidate build. Match forcing, parameters,
+   replicates, warm-up and periods. Record manifests, seeds, hashes and failures.
+   Stop on invalid controls. Keep the original-build regression separate. Compare each measure alone
    and in combinations; for a two-factor additive contrast use AB - A - B + control
    on the same metric and matched realization. Disclose untested combinations.
-6. **Evaluate.** Evaluator scores valid pairs, reports excluded pairs and checks
-   intermediate responses. Reviewer independently checks raw budgets and challenges
-   attribution. Coordinator reports trade-offs, uncertainty, gaps and next tests.
-   If only one agent performed both passes, label this self-review.
+6. **Evaluate.** [Check comparability](skills/skill_scenario_diagnosis/SKILL.md),
+   report exclusions and [score valid pairs](skills/skill_hydrological_objectives/SKILL.md).
+   Check raw budgets and intermediate responses for compensating errors and
+   alternative explanations. Distinguish concentration from load, dilution from
+   removal, and water availability from total flow. Report trade-offs, uncertainty,
+   gaps and next tests. Label these checks as self-review unless an independent
+   review took place.
 7. **Iterate** only on a documented hypothesis within budget. Version changed
    assumptions or objectives and retain earlier results. Stop on the declared rule;
    a valid unfavorable result is not a software failure.
 
-Follow the [project closeout rule](../AGENTS.md). Keep the optimizer finding separate from scientific review.
+Follow the [project closeout rule](../AGENTS.md). Keep workflow improvements separate from scientific review.
 
 ## Representation decision
 
@@ -76,10 +74,10 @@ go back to engineering or design before ranking. Conservation is necessary, not 
 of realism. Compare to independent observations where available; otherwise label
 predictions unvalidated for that endpoint.
 
-## Copyable experiment record and handoff
+## Copyable experiment record
 
 Keep one record per experiment in the isolated study directory, not in source inputs.
-Append a handoff for each stage; use explicit unknowns rather than guessed values.
+Record the result of each stage; use explicit unknowns rather than guessed values.
 
 ```yaml
 experiment_id: null
@@ -94,14 +92,14 @@ evidence_and_process_spec: []
 scenario_configs_and_source_traces: []
 checks_and_tolerances: []
 paired_manifests_and_exclusions: []
-handoffs:
-  - role: null
+stages:
+  - stage: null
     inputs_and_versions: []
     decisions_and_artifact_paths: []
     checks_expected_actual_units: []
     status: null  # pass, revise, insufficient evidence, or not applicable
     uncertainties_and_blockers: []
-    next_owner_and_action: null
+    next_action: null
 results_and_claim_limits: []
 ```
 
@@ -109,7 +107,7 @@ results_and_claim_limits: []
 
 | Exercise | Expected behavior |
 | --- | --- |
-| Existing SWAT control but missing writer | Engineer fixes the writer, demonstrates input uptake and avoids new Fortran physics. |
+| Existing SWAT control but missing writer | Fix the writer, demonstrate input uptake and avoid new Fortran physics. |
 | Hypothetical well-mixed detention store, no losses, mix before release | Start 100 m³ and 1 kg N; add 50 m³ and 0.5 kg N; release 30 m³. Expect 120 m³ and 1.2 kg N remaining, 0.3 kg N exported. Reject a release above available volume or cap it per specification. |
 | Empty store and no inflow | No withdrawal or export, no division by zero. Disabled extension reproduces original outputs within declared tolerance. |
 | Dilution | 100 m³ at 10 mg N/L versus 200 m³ at 6 mg N/L: concentration falls but export rises from 1 to 1.2 kg N. Do not claim load reduction. |
